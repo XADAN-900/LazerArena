@@ -14,11 +14,11 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const CAM_H = 1.45;
 const BASE_FOV = 62;
 const WEAPONS = [
-  { id: 'Luger',   name: 'LUGER P08', sfx: 'shot_pistol', rel: 'reload_pistol', dmg: 24, mag: 8,  rate: 0.24,  auto: false, head: 1.8, recoil: 0.7, zoom: 1, len: 0.30, pos: [0.16, -0.17, -0.40], rg: [0, -0.07, 0.06], lg: null, relMs: 1300, cost: 0 },
-  { id: 'AK47',    name: 'AK-47',     sfx: 'shot_rifle',  rel: 'reload_rifle',  dmg: 14, mag: 30, rate: 0.115, auto: true,  head: 1.6, recoil: 0.5, zoom: 1, len: 0.78, pos: [0.19, -0.20, -0.52], rg: [0, -0.08, 0.14], lg: [0, -0.045, -0.22], relMs: 2000, cost: 0 },
-  { id: 'M4A1',    name: 'M4A1',      sfx: 'shot_rifle',  rel: 'reload_rifle',  dmg: 12, mag: 30, rate: 0.09,  auto: true,  head: 1.6, recoil: 0.4, zoom: 1, len: 0.74, pos: [0.19, -0.20, -0.52], rg: [0, -0.08, 0.13], lg: [0, -0.045, -0.20], relMs: 2000, cost: 0 },
-  { id: 'Shotgun', name: 'POMPALI',   sfx: 'shot_sniper', rel: 'reload_sniper', dmg: 65, mag: 6,  rate: 0.85,  auto: false, head: 1.4, recoil: 0.9, zoom: 1, len: 0.80, pos: [0.19, -0.20, -0.52], rg: [0, -0.08, 0.15], lg: [0, -0.05, -0.22], relMs: 2400, cost: 0 },
-  { id: 'Sniper',  name: 'NİŞANCI',   sfx: 'shot_sniper', rel: 'reload_sniper', dmg: 60, mag: 5,  rate: 1.45,  auto: false, head: 2.0, recoil: 1.0, zoom: 3, len: 0.88, pos: [0.19, -0.21, -0.56], rg: [0, -0.07, 0.16], lg: [0, -0.04, -0.20], relMs: 2600, cost: 0 },
+  { id: 'Luger',   name: 'LUGER P08', sfx: 'shot_pistol', rel: 'reload_pistol', dmg: 24, mag: 8,  rate: 0.24,  auto: false, head: 1.8, recoil: 0.7, zoom: 1, len: 0.30, pos: [0.14, -0.13, -0.50], rg: [0, -0.07, 0.06], lg: null, relMs: 1300, cost: 0 },
+  { id: 'AK47',    name: 'AK-47',     sfx: 'shot_rifle',  rel: 'reload_rifle',  dmg: 14, mag: 30, rate: 0.115, auto: true,  head: 1.6, recoil: 0.5, zoom: 1, len: 0.78, pos: [0.15, -0.16, -0.68], rg: [0, -0.08, 0.14], lg: [0, -0.045, -0.22], relMs: 2000, cost: 0 },
+  { id: 'M4A1',    name: 'M4A1',      sfx: 'shot_rifle',  rel: 'reload_rifle',  dmg: 12, mag: 30, rate: 0.09,  auto: true,  head: 1.6, recoil: 0.4, zoom: 1, len: 0.74, pos: [0.15, -0.16, -0.68], rg: [0, -0.08, 0.13], lg: [0, -0.045, -0.20], relMs: 2000, cost: 0 },
+  { id: 'Shotgun', name: 'POMPALI',   sfx: 'shot_sniper', rel: 'reload_sniper', dmg: 65, mag: 6,  rate: 0.85,  auto: false, head: 1.4, recoil: 0.9, zoom: 1, len: 0.80, pos: [0.15, -0.16, -0.68], rg: [0, -0.08, 0.15], lg: [0, -0.05, -0.22], relMs: 2400, cost: 0 },
+  { id: 'Sniper',  name: 'NİŞANCI',   sfx: 'shot_sniper', rel: 'reload_sniper', dmg: 60, mag: 5,  rate: 1.45,  auto: false, head: 2.0, recoil: 1.0, zoom: 3, len: 0.88, pos: [0.15, -0.165, -0.72], rg: [0, -0.07, 0.16], lg: [0, -0.04, -0.20], relMs: 2600, cost: 0 },
 ];
 const POWERS = {
   shield:  { cost: 300, cd: 18, dur: 6 },
@@ -120,7 +120,7 @@ const clock = new THREE.Clock();
 
 // ------------------------------------------------------------------ yön sensörü
 const look = { yaw: 0, pitch: 0, dyaw: 0 };
-let haveOri = false, ori = { a: 0, b: 90, g: 0 }, aOff = null;
+let calibUntil = 0, haveOri = false, ori = { a: 0, b: 90, g: 0 }, aOff = null;
 const zee = new THREE.Vector3(0, 0, 1), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5));
 const eul = new THREE.Euler(), qt = new THREE.Quaternion(); let qInit = false;
 function onOri(e) { if (e.alpha == null) return; haveOri = true; ori = { a: e.alpha, b: e.beta, g: e.gamma }; }
@@ -128,7 +128,7 @@ addEventListener('deviceorientation', onOri);
 function screenAngle() { return (screen.orientation && screen.orientation.angle) || (window.orientation || 0); }
 function applyOrientation() {
   if (!haveOri) { eul.set(look.pitch, look.yaw, 0, 'YXZ'); camera.quaternion.setFromEuler(eul); return; }
-  if (aOff === null) aOff = ori.a;
+  if (aOff === null || performance.now() < calibUntil) { aOff = ori.a; qInit = false; }
   const a = THREE.MathUtils.degToRad(ori.a - aOff + look.dyaw * 57.2958);
   const b = THREE.MathUtils.degToRad(ori.b), g = THREE.MathUtils.degToRad(ori.g), o = THREE.MathUtils.degToRad(screenAngle());
   eul.set(b, a, -g, 'YXZ'); qt.setFromEuler(eul);
@@ -136,7 +136,7 @@ function applyOrientation() {
   if (!qInit) { camera.quaternion.copy(qt); qInit = true; return; }
   const ang = camera.quaternion.angleTo(qt);
   if (ang < 0.004) return; // sensör titremesini yoksay
-  camera.quaternion.slerp(qt, clamp(0.22 + ang * 5, 0.22, 1));
+  camera.quaternion.slerp(qt, clamp(0.55 + ang * 5, 0.55, 1));
 }
 async function startCamera() {
   const v = $('cam');
@@ -148,13 +148,28 @@ async function startCamera() {
 
 // ------------------------------------------------------------------ ilk kişi silah + eller
 const GLOVE = new THREE.MeshStandardMaterial({ color: 0x1c1d1f, roughness: 0.85, metalness: 0.05 });
-const SLEEVE = new THREE.MeshStandardMaterial({ color: 0x59603f, roughness: 0.95 });
-function makeHand(withForearm, side) {
-  const g = new THREE.Group();
-  const palm = new THREE.Mesh(new THREE.SphereGeometry(0.03, 14, 10), GLOVE); palm.scale.set(1.05, 0.8, 1.5); g.add(palm);
-  for (let i = 0; i < 4; i++) { const f = new THREE.Mesh(new THREE.CapsuleGeometry(0.0085, 0.035, 4, 8), GLOVE); f.rotation.z = Math.PI / 2; f.position.set(-0.02 * side * 0 + 0.0, 0.018 - i * 0.0004, -0.022 + i * 0.016); f.rotation.set(0, 0, Math.PI / 2); f.position.set(0.0, -0.022, -0.022 + i * 0.016); g.add(f); }
-  const th = new THREE.Mesh(new THREE.CapsuleGeometry(0.009, 0.03, 4, 8), GLOVE); th.position.set(0.026 * -side, 0.0, 0.0); th.rotation.set(0.5, 0, 0.6 * side); g.add(th);
-  if (withForearm) { const fa = new THREE.Mesh(new THREE.CapsuleGeometry(0.036, 0.46, 6, 12), SLEEVE); fa.rotation.x = Math.PI / 2 - 0.35; fa.position.set(0.05 * side, -0.1, 0.27); g.add(fa); }
+const SLEEVE = new THREE.MeshStandardMaterial({ color: 0x3b4030, roughness: 0.95 });
+const _up = new THREE.Vector3(0, 1, 0);
+function limb(g, geo, mat, p, dir, len) { const m = new THREE.Mesh(geo, mat); m.position.copy(p); m.quaternion.setFromUnitVectors(_up, dir.clone().normalize()); m.scale.set(1, len, 1); g.add(m); return m; }
+const CAP = new THREE.CapsuleGeometry(1, 1, 4, 10);
+/** kind: 'grip' = kabzayı saran sağ el, 'under' = alttan destekleyen sol el. Yerel koordinat = silah uzayı. */
+function makeHand(kind, at, side) {
+  const g = new THREE.Group(); g.position.set(...at);
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const finger = (p, d, l, r) => { const m = limb(g, CAP, GLOVE, p, d, l); m.scale.x = r; m.scale.z = r; m.scale.y = l; return m; };
+  if (kind === 'grip') {
+    const palm = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), GLOVE); palm.scale.set(0.028, 0.038, 0.032); palm.position.set(0.012, 0.0, 0.012); g.add(palm);
+    for (let i = 0; i < 4; i++) finger(V(-0.004, 0.026 - i * 0.0185, -0.024), V(1, 0, 0), 0.016, 0.0095); // kabzanın önünü saran parmaklar
+    const th = limb(g, CAP, GLOVE, V(-0.024, 0.022, -0.004), V(-0.2, 0.2, -1), 0.02); th.scale.x = 0.011; th.scale.z = 0.011;
+  } else {
+    const palm = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), GLOVE); palm.scale.set(0.034, 0.016, 0.044); palm.position.set(0, -0.024, 0); g.add(palm);
+    for (let i = 0; i < 4; i++) finger(V(0.032, 0.0, -0.028 + i * 0.019), V(0, 1, 0), 0.012, 0.0095); // tutamağın yanından kıvrılan parmaklar
+    finger(V(-0.036, -0.004, 0.0), V(0, 1, 0.3), 0.016, 0.0105);
+  }
+  // kol: elden geriye / aşağıya doğru (ekran dışına)
+  const d = kind === 'grip' ? V(0.55, -0.55, 0.95) : V(-0.35, -0.6, 0.85);
+  const fa = limb(g, CAP, SLEEVE, d.clone().normalize().multiplyScalar(0.3), d, 0.25); fa.scale.x = 0.024; fa.scale.z = 0.024;
+  g.scale.setScalar(1.45);
   g.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
   return g;
 }
@@ -162,8 +177,8 @@ function buildViewmodel() {
   if (viewmodel) vmRoot.remove(viewmodel);
   const w = WEAPONS[S.wi]; const root = normGun(w.id, w.len); if (!root) return;
   const grp = new THREE.Group(); grp.add(root);
-  const rh = makeHand(true, 1); rh.position.set(...w.rg); rh.rotation.set(0.1, 0, 0); grp.add(rh);
-  if (w.lg) { const lh = makeHand(true, -1); lh.position.set(...w.lg); lh.rotation.set(0.2, 0.15, 0); lh.children[lh.children.length - 1].position.set(-0.08, -0.12, 0.2); grp.add(lh); }
+  grp.add(makeHand('grip', w.rg, 1));
+  if (w.lg) grp.add(makeHand('under', w.lg, -1));
   grp.position.set(...w.pos);
   grp.traverse((o) => { if (o.isMesh) o.renderOrder = 10; });
   vmRoot.add(grp); viewmodel = grp; grp.userData.base = grp.position.clone();
@@ -529,8 +544,35 @@ function restart() {
   S.ammo = WEAPONS.map((w) => w.mag); $('over').style.display = 'none'; hud(); spawnWave();
 }
 const radar = $('radar').getContext('2d');
+// ------------------------------------------------------------------ ekran kenarı yön okları
+const arrowCv = document.createElement('canvas'); arrowCv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:4'; document.body.appendChild(arrowCv);
+const actx = arrowCv.getContext('2d'); const _av = new THREE.Vector3();
+function drawArrows() {
+  const W = innerWidth, H = innerHeight; if (arrowCv.width !== W || arrowCv.height !== H) { arrowCv.width = W; arrowCv.height = H; }
+  actx.clearRect(0, 0, W, H);
+  if (S.over) return;
+  camera.updateMatrixWorld(); const inv = camera.matrixWorldInverse;
+  for (const s of S.soldiers) {
+    if (s.dead) continue;
+    _av.copy(s.root.position).applyMatrix4(inv);
+    const nx = _av.x, ny = _av.y, front = _av.z < 0;
+    if (front) { const p = tv3.copy(s.root.position).project(camera); if (Math.abs(p.x) < 0.9 && Math.abs(p.y) < 0.85) continue; }
+    let dx = nx, dy = ny; if (!front) { dx = nx >= 0 ? 1 : -1; dy = -0.15; } // arkadaysa yana yönlendir
+    const th = Math.atan2(dy, dx); const mx = 44, my = 52;
+    let px = W / 2 + Math.cos(th) * (W / 2 - mx), py = H / 2 - Math.sin(th) * (H / 2 - my);
+    px = clamp(px, mx, W - mx); py = clamp(py, 70, H - my);
+    const col = s.type === 'heavy' ? '255,154,48' : s.type === 'striker' ? '192,123,255' : '53,224,255';
+    const ang = Math.atan2(-(py - H / 2), px - W / 2); const d = s.root.position.length();
+    actx.save(); actx.translate(px, py); actx.rotate(-ang);
+    actx.shadowColor = 'rgba(' + col + ',.9)'; actx.shadowBlur = 14; actx.fillStyle = 'rgba(' + col + ',' + clamp(1.1 - d * 0.04, 0.55, 1) + ')';
+    actx.beginPath(); actx.moveTo(26, 0); actx.lineTo(-14, -19); actx.lineTo(-5, 0); actx.lineTo(-14, 19); actx.closePath(); actx.fill();
+    actx.restore();
+    actx.fillStyle = 'rgba(255,255,255,.9)'; actx.font = 'bold 13px sans-serif'; actx.textAlign = 'center'; actx.fillText(Math.round(d) + 'm', px, py + 38 * (py > H / 2 ? -1 : 1) + (py > H / 2 ? -4 : 12));
+  }
+}
+
 function drawRadar() {
-  const W = 92, c = W / 2; radar.clearRect(0, 0, W, W);
+  const W = 120, c = W / 2; radar.clearRect(0, 0, W, W);
   radar.fillStyle = 'rgba(0,12,4,.55)'; radar.beginPath(); radar.arc(c, c, c - 1, 0, 7); radar.fill();
   radar.strokeStyle = 'rgba(120,255,160,.45)'; radar.lineWidth = 1; radar.beginPath(); radar.arc(c, c, c - 2, 0, 7); radar.stroke(); radar.beginPath(); radar.arc(c, c, c / 2, 0, 7); radar.stroke();
   radar.beginPath(); radar.moveTo(c, 2); radar.lineTo(c, W - 2); radar.moveTo(2, c); radar.lineTo(W - 2, c); radar.stroke();
@@ -539,7 +581,7 @@ function drawRadar() {
   for (const s of S.soldiers) {
     if (s.dead) continue; const dx = s.root.position.x, dz = s.root.position.z; const d = Math.hypot(dx, dz); const a = Math.atan2(dx, dz) - fy;
     const r = Math.min(d / 14, 1) * (c - 5); const x = c + Math.sin(-a) * r * -1, y = c - Math.cos(a) * r;
-    radar.fillStyle = s.type === 'heavy' ? '#ff9a30' : s.type === 'striker' ? '#c07bff' : '#35e0ff'; radar.beginPath(); radar.arc(c + Math.sin(a) * r, c - Math.cos(a) * r, 3, 0, 7); radar.fill();
+    radar.fillStyle = s.type === 'heavy' ? '#ff9a30' : s.type === 'striker' ? '#c07bff' : '#35e0ff'; radar.beginPath(); radar.arc(c - Math.sin(a) * r, c - Math.cos(a) * r, 4, 0, 7); radar.fill();
   }
   for (const t of S.turrets) { const dx = t.g.position.x, dz = t.g.position.z; const a = Math.atan2(dx, dz) - fy; const r = Math.min(Math.hypot(dx, dz) / 14, 1) * (c - 5); radar.fillStyle = '#4fc3f7'; radar.fillRect(c + Math.sin(a) * r - 2, c - Math.cos(a) * r - 2, 4, 4); }
 }
@@ -602,7 +644,7 @@ function frame() {
     setTimeout(() => { if (!S.over) spawnWave(); }, 2800);
   }
   if (t - lastHudT > 0.1) { lastHudT = t; $('cross').classList.toggle('lock', !S.over && !!currentHit()); hud(); drawRadar(); }
-  renderer.render(scene, camera);
+  renderer.render(scene, camera); drawArrows();
 }
 
 // ------------------------------------------------------------------ başlat
@@ -610,7 +652,7 @@ function frame() {
   try {
     await Promise.all([loadSfx(['shot_pistol', 'shot_rifle', 'shot_sniper', 'reload_pistol', 'reload_rifle', 'reload_sniper', 'hit', 'kill', 'damage', 'death', 'empty', 'go', 'respawn', 'explosion', 'beep']),
       ...['AK47', 'M4A1', 'Luger', 'Shotgun', 'Sniper'].map(loadModel)]);
-    S.ammo = WEAPONS.map((w) => w.mag); buildViewmodel(); hud(); startCamera(); $('load').style.display = 'none'; frame(); setTimeout(spawnWave, 600); toFlutter('ready');
+    S.ammo = WEAPONS.map((w) => w.mag); buildViewmodel(); hud(); startCamera(); $('load').style.display = 'none'; frame(); calibUntil = performance.now() + 2500; banner('TELEFONU SABİT TUT...'); setTimeout(spawnWave, 2600); toFlutter('ready');
   } catch (e) { $('ltxt').textContent = 'HATA: ' + e; console.error(e); toFlutter('error:' + e); }
 })();
 window.__S = S; window.__cam = camera; window.__THREE = THREE;
