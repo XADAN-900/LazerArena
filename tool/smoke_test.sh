@@ -32,8 +32,20 @@ run_case () {
     read W H < <(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr 'x' ' ')
     if [ "$W" -lt "$H" ]; then T=$W; W=$H; H=$T; fi
     D=$(adb shell wm density | grep -oE '[0-9]+' | tail -1)
-    X=$(( 68 * D / 160 )); Y=$(( H - 72 * D / 160 ))
-    for i in 1 2 3 4 5; do adb shell input tap $X $Y; sleep 0.4; done
+    # Sol kenardaki kamera boşluğu (~50dp) hesaba katılır
+    dp () { echo $(( $1 * D / 160 )); }
+    FX=$(dp 117); FY=$(( H - $(dp 72) ))
+    SX=$(dp 205); SY=$(( H - $(dp 144) ))
+    for i in 1 2 3 4 5 6; do adb shell input tap $FX $FY; sleep 0.3; done
+    adb exec-out screencap -p > "$OUT/${name}_fire1.png"
+    adb shell input tap $SX $SY; sleep 1
+    adb shell input swipe $FX $FY $FX $FY 1500
+    adb exec-out screencap -p > "$OUT/${name}_fire2.png"
+    adb shell input tap $SX $SY; sleep 1
+    adb shell input tap $FX $FY; sleep 0.2
+    adb exec-out screencap -p > "$OUT/${name}_fire3.png"
+    sleep 2
+    for i in 1 2 3; do adb shell input tap $FX $FY; sleep 1.6; done
     sleep 4
     adb exec-out screencap -p > "$OUT/${name}_after.png"
   fi
