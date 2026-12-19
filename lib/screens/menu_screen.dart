@@ -41,15 +41,15 @@ class _MenuScreenState extends State<MenuScreen> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Image.asset('assets/images/icon.png', width: 64, height: 64),
+                        Image.asset('assets/images/icon.png', width: 84, height: 84),
                         const SizedBox(height: 8),
                         ShaderMask(
                           shaderCallback: (r) => const LinearGradient(
                             colors: [AppColors.neon, Colors.white, AppColors.red],
                           ).createShader(r),
-                          child: Text('TETİK', style: hud(56, color: Colors.white, spacing: 10)),
+                          child: Text('BLACKSITE', style: hud(44, color: Colors.white, spacing: 6)),
                         ),
-                        Text('GERÇEK DÜNYADA ATIŞ SAVAŞI  ·  AR', style: hud(13, color: AppColors.dim, spacing: 3)),
+                        Text('TAKTİK AR SAVAŞI  ·  GERÇEK ORTAM', style: hud(13, color: AppColors.dim, spacing: 3)),
                         const SizedBox(height: 18),
                         GestureDetector(
                           onTap: _openSettings,

@@ -237,17 +237,6 @@ class _GridPainter extends CustomPainter {
       ..shader = RadialGradient(colors: [AppColors.neon.withOpacity(0.25), Colors.transparent])
           .createShader(Rect.fromCircle(center: Offset(cx, horizon), radius: size.width * 0.5));
     canvas.drawRect(rect, glow);
-    // Uzakta gezinen ışık izleri
-    final t = anim.value * 2 * math.pi;
-    final beam = Paint()
-      ..strokeWidth = 3
-      ..strokeCap = StrokeCap.round;
-    beam.color = AppColors.red.withOpacity(0.55);
-    canvas.drawLine(Offset(size.width * (0.1 + 0.05 * math.sin(t)), size.height * 0.2),
-        Offset(size.width * (0.45 + 0.1 * math.cos(t)), horizon - 10), beam);
-    beam.color = AppColors.neon.withOpacity(0.55);
-    canvas.drawLine(Offset(size.width * (0.9 + 0.05 * math.cos(t)), size.height * 0.25),
-        Offset(size.width * (0.55 + 0.1 * math.sin(t)), horizon - 10), beam);
   }
 
   @override
