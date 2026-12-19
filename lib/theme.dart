@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 class AppColors {
   static const bg = Color(0xFF05080F);
-  static const neon = Color(0xFF22E6FF);
+  static const neon = Color(0xFFFFA62B);
   static const red = Color(0xFFFF3B30);
   static const green = Color(0xFF2EE66B);
   static const yellow = Color(0xFFFFD60A);
@@ -66,4 +66,4 @@ ThemeData buildTheme() {
   );
 }
 
-const String appTitle = 'Lazer Arena';
+const String appTitle = 'Tetik AR';

@@ -7,7 +7,7 @@ void main() {
   final manifestFile = File('android/app/src/main/AndroidManifest.xml');
   if (!manifestFile.existsSync()) {
     stderr.writeln('android klasörü bulunamadı. Önce şunu çalıştırın:');
-    stderr.writeln('  flutter create --platforms=android --org com.xadan --project-name lazer_arena .');
+    stderr.writeln('  flutter create --platforms=android --org com.xadan --project-name tetik_ar .');
     exit(1);
   }
 
@@ -33,7 +33,7 @@ void main() {
     final i = m.indexOf('<application');
     m = m.substring(0, i) + add.toString() + '\n    ' + m.substring(i);
   }
-  m = m.replaceFirst(RegExp(r'android:label="[^"]*"'), 'android:label="Lazer Arena"');
+  m = m.replaceFirst(RegExp(r'android:label="[^"]*"'), 'android:label="Tetik AR"');
   manifestFile.writeAsStringSync(m);
   print('✓ AndroidManifest.xml güncellendi');
 
@@ -87,10 +87,16 @@ void main() {
   if (res.existsSync()) {
     for (final dir in res.listSync().whereType<Directory>()) {
       final name = dir.uri.pathSegments.where((s) => s.isNotEmpty).last;
-      final src = File('${dir.path}/ic_launcher.png');
-      if (!src.existsSync()) continue;
       final dstDir = Directory('android/app/src/main/res/$name')..createSync(recursive: true);
-      src.copySync('${dstDir.path}/ic_launcher.png');
+      for (final src in dir.listSync().whereType<File>()) {
+        src.copySync('${dstDir.path}/${src.uri.pathSegments.last}');
+      }
+    }
+    var man = manifestFile.readAsStringSync();
+    if (!man.contains('android:roundIcon')) {
+      man = man.replaceFirst('android:icon="@mipmap/ic_launcher"',
+          'android:icon="@mipmap/ic_launcher"\n        android:roundIcon="@mipmap/ic_launcher_round"');
+      manifestFile.writeAsStringSync(man);
     }
     print('✓ İkonlar kopyalandı');
   }

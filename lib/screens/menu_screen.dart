@@ -41,15 +41,15 @@ class _MenuScreenState extends State<MenuScreen> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Image.asset('assets/images/icon.png', width: 72, height: 72),
+                        Image.asset('assets/images/icon.png', width: 64, height: 64),
                         const SizedBox(height: 8),
                         ShaderMask(
                           shaderCallback: (r) => const LinearGradient(
                             colors: [AppColors.neon, Colors.white, AppColors.red],
                           ).createShader(r),
-                          child: Text('LAZER ARENA', style: hud(44, color: Colors.white, spacing: 4)),
+                          child: Text('TETİK', style: hud(56, color: Colors.white, spacing: 10)),
                         ),
-                        Text('GERÇEK DÜNYADA LAZER SAVAŞI  ·  AR', style: hud(13, color: AppColors.dim, spacing: 3)),
+                        Text('GERÇEK DÜNYADA ATIŞ SAVAŞI  ·  AR', style: hud(13, color: AppColors.dim, spacing: 3)),
                         const SizedBox(height: 18),
                         GestureDetector(
                           onTap: _openSettings,
@@ -91,7 +91,7 @@ class _MenuScreenState extends State<MenuScreen> {
                             color: AppColors.red,
                             onTap: () => _go(const LobbyScreen(host: true)),
                           ),
-                          const SizedBox(height: 10),
+                          const SizedBox(height: 8),
                           NeonButton(
                             label: 'ODAYA KATIL',
                             subtitle: 'Ağdaki odayı bul veya IP gir',
@@ -99,7 +99,7 @@ class _MenuScreenState extends State<MenuScreen> {
                             big: true,
                             onTap: () => _go(const LobbyScreen(host: false)),
                           ),
-                          const SizedBox(height: 10),
+                          const SizedBox(height: 8),
                           NeonButton(
                             label: 'ANTRENMAN',
                             subtitle: 'Tek kişilik: odadaki dronları vur',
@@ -231,7 +231,7 @@ class _MenuScreenState extends State<MenuScreen> {
               '3) Her oyuncu kendi rengini seçsin ve mümkünse o renkte tişört/yelek giysin. 2 kişilik düelloda buna gerek yok.\n\n'
               '4) Telefonu yatay tut. Kamera rakibini algılayınca etrafında çerçeve çıkar; nişangah kırmızıya dönünce ateş et!\n\n'
               '5) Kafaya isabet daha çok hasar verir. Canın biterse birkaç saniye sonra yeniden doğarsın.\n\n'
-              '6) Silahlar: Foton Tabanca (dengeli), Plazma Tüfeği (basılı tut, seri atış), Kuantum Nişancı (dürbünlü, tek atışta büyük hasar).\n\n'
+              '6) Silahlar: 9mm Tabanca (dengeli), Piyade Tüfeği (basılı tut, seri atış), Nişancı Tüfeği (dürbünlü, tek atışta büyük hasar).\n\n'
               'Güvenlik: Koşarken ekrana değil etrafına bak. Merdiven, cadde ve kalabalık yerlerde oynamayın.',
               style: hud(13, weight: FontWeight.w500, spacing: 0.3),
             ),

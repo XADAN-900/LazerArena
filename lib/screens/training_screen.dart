@@ -464,7 +464,7 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
     GameSettings.I.weaponIndex = _weaponIndex;
     GameSettings.I.save();
     _setZoom(false);
-    Sfx.I.play('reload', volume: 0.6);
+    Sfx.I.play('empty');
   }
 
   void _showBanner(String text) {

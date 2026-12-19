@@ -1,5 +1,5 @@
-name: lazer_arena
-description: "Lazer Arena AR - telefon kamerasiyla gercek dunyada lazer savasi."
+name: tetik_ar
+description: "Tetik AR - telefon kamerasiyla gercek dunyada atis savasi."
 publish_to: 'none'
 version: 1.0.0+1
 

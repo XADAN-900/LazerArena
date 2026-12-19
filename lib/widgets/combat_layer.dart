@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../audio.dart';
 import '../theme.dart';
@@ -63,6 +64,63 @@ class CombatLayerState extends State<CombatLayer> with TickerProviderStateMixin 
   late final AnimationController _idle = AnimationController(vsync: this, duration: const Duration(seconds: 3))
     ..repeat();
 
+  // Boş kovan ve duman efektleri
+  final List<_Casing> _casings = [];
+  final List<_Smoke> _smokes = [];
+  final ValueNotifier<int> _fxTick = ValueNotifier<int>(0);
+  late final Ticker _fxTicker;
+  Duration _fxLast = Duration.zero;
+  DateTime _lastCasingSfx = DateTime.fromMillisecondsSinceEpoch(0);
+  Size _size = Size.zero;
+
+  @override
+  void initState() {
+    super.initState();
+    _fxTicker = createTicker(_fxStep);
+  }
+
+  void _fxStep(Duration elapsed) {
+    final dt = ((elapsed - _fxLast).inMicroseconds / 1e6).clamp(0.0, 0.05).toDouble();
+    _fxLast = elapsed;
+    for (final c in _casings) {
+      c.v = c.v + Offset(0, 2200 * dt);
+      c.p = c.p + c.v * dt;
+      c.rot += c.vr * dt;
+      c.life -= dt;
+    }
+    _casings.removeWhere((c) => c.life <= 0 || c.p.dy > _size.height + 40);
+    for (final m in _smokes) {
+      m.p = m.p + Offset(-18 * dt, -46 * dt);
+      m.r += 60 * dt;
+      m.life -= dt;
+    }
+    _smokes.removeWhere((m) => m.life <= 0);
+    _fxTick.value++;
+    if (_casings.isEmpty && _smokes.isEmpty) _fxTicker.stop();
+  }
+
+  void _startFx() {
+    if (!_fxTicker.isActive) {
+      _fxLast = Duration.zero;
+      _fxTicker.start();
+    }
+  }
+
+  void _spawnCasing() {
+    if (!mounted || _size.isEmpty) return;
+    final w = widget.weapon;
+    final gun = CombatLayer.gunRect(_size);
+    final ej = Offset(gun.left + gun.width * w.eject.dx, gun.top + gun.height * w.eject.dy);
+    _casings.add(_Casing(
+      ej,
+      Offset(160 + _rng.nextDouble() * 200, -560 - _rng.nextDouble() * 260),
+      _rng.nextDouble() * 6,
+      (_rng.nextDouble() - 0.5) * 36,
+      w.zoom > 1 ? 1.25 : 1.0,
+    ));
+    _startFx();
+  }
+
   @override
   void didUpdateWidget(covariant CombatLayer old) {
     super.didUpdateWidget(old);
@@ -86,6 +144,8 @@ class CombatLayerState extends State<CombatLayer> with TickerProviderStateMixin 
     _hit.dispose();
     _damage.dispose();
     _beam.dispose();
+    _fxTicker.dispose();
+    _fxTick.dispose();
     _reload.dispose();
     _idle.dispose();
     super.dispose();
@@ -108,7 +168,7 @@ class CombatLayerState extends State<CombatLayer> with TickerProviderStateMixin 
     _triggerUp();
     if (zoomed) _setZoom(false);
     setState(() => reloading = true);
-    Sfx.I.play('reload');
+    Sfx.I.play(widget.weapon.reloadSfx);
     Haptics.light();
     _reload.duration = widget.weapon.reload;
     _reload.forward(from: 0).whenComplete(() {
@@ -165,6 +225,25 @@ class CombatLayerState extends State<CombatLayer> with TickerProviderStateMixin 
     _kickX = (_rng.nextDouble() - 0.5) * 2;
     _recoil.forward(from: 0);
     _beam.forward(from: 0);
+    // Namlu dumanı + boş kovan
+    final w = widget.weapon;
+    if (!zoomed && !_size.isEmpty) {
+      final gun = CombatLayer.gunRect(_size);
+      final mz = Offset(gun.left + gun.width * w.muzzle.dx, gun.top + gun.height * w.muzzle.dy);
+      _smokes.add(_Smoke(mz, 10 + _rng.nextDouble() * 8, 0.7 + _rng.nextDouble() * 0.4));
+      _startFx();
+    }
+    if (w.zoom > 1) {
+      Future.delayed(w.casingDelay - const Duration(milliseconds: 300), _spawnCasing);
+    } else {
+      _spawnCasing();
+    }
+    Future.delayed(w.casingDelay, () {
+      final t = DateTime.now();
+      if (t.difference(_lastCasingSfx).inMilliseconds < 170) return;
+      _lastCasingSfx = t;
+      Sfx.I.play('casing', volume: 0.55);
+    });
     final result = widget.onShot();
     if (result != HitKind.miss) {
       _headshot = result == HitKind.head;
@@ -197,12 +276,13 @@ class CombatLayerState extends State<CombatLayer> with TickerProviderStateMixin 
     final w = widget.weapon;
     return LayoutBuilder(builder: (context, cons) {
       final size = Size(cons.maxWidth, cons.maxHeight);
+      _size = size;
       final gun = CombatLayer.gunRect(size);
       final muzzle = Offset(gun.left + gun.width * w.muzzle.dx, gun.top + gun.height * w.muzzle.dy);
       return Stack(
         fit: StackFit.expand,
         children: [
-          // Dürbün, ışın, nişangah ve isabet işareti
+          // Dürbün, nişangah ve isabet işareti
           IgnorePointer(
             child: CustomPaint(
               painter: _HudPainter(
@@ -230,8 +310,9 @@ class CombatLayerState extends State<CombatLayer> with TickerProviderStateMixin 
                   final dx = r * 26 * w.recoil + sway * 3 + _kickX * r * 6;
                   final dy = r * 34 * w.recoil + math.cos(_idle.value * 4 * math.pi) * 2 + reloadDip * gun.height * 0.45;
                   final rot = r * 0.10 * w.recoil + reloadDip * 0.35;
-                  final flashOn = _beam.isAnimating && _beam.value < 0.7;
-                  final flashSize = gun.width * 0.42;
+                  final flashOn = _beam.isAnimating && _beam.value < 0.55;
+                  final flashW = gun.width * (0.5 + 0.12 * _kickX.abs()) * (0.7 + 0.3 * w.recoil);
+                  final flashH = flashW / 2;
                   return Stack(
                     children: [
                       Positioned.fromRect(
@@ -244,15 +325,16 @@ class CombatLayerState extends State<CombatLayer> with TickerProviderStateMixin 
                       ),
                       if (flashOn)
                         Positioned(
-                          left: muzzle.dx + dx - flashSize / 2,
-                          top: muzzle.dy + dy - flashSize / 2,
-                          width: flashSize,
-                          height: flashSize,
-                          child: Opacity(
-                            opacity: (1 - _beam.value).clamp(0.0, 1.0).toDouble(),
-                            child: ColorFiltered(
-                              colorFilter: ColorFilter.mode(w.accent.withOpacity(0.55), BlendMode.modulate),
-                              child: Image.asset('assets/images/muzzle_flash.png'),
+                          left: muzzle.dx + dx - flashW * 0.75,
+                          top: muzzle.dy + dy - flashH * 0.5,
+                          width: flashW,
+                          height: flashH,
+                          child: Transform.rotate(
+                            angle: 0.28 + rot + _kickX * 0.08,
+                            alignment: const Alignment(0.5, 0),
+                            child: Opacity(
+                              opacity: (1 - _beam.value / 0.55).clamp(0.0, 1.0).toDouble(),
+                              child: Image.asset('assets/images/muzzle_flash.png', fit: BoxFit.fill),
                             ),
                           ),
                         ),
@@ -261,6 +343,10 @@ class CombatLayerState extends State<CombatLayer> with TickerProviderStateMixin 
                 },
               ),
             ),
+          // Duman ve boş kovanlar
+          IgnorePointer(
+            child: CustomPaint(painter: _FxPainter(_casings, _smokes, _fxTick)),
+          ),
           // Hasar alınca kırmızı kenar efekti
           IgnorePointer(
             child: AnimatedBuilder(
@@ -499,30 +585,10 @@ class _HudPainter extends CustomPainter {
     final col = isLocked ? AppColors.red : Colors.white;
     final spread = recoil.value > 0 && recoil.value < 1 ? (1 - recoil.value) * 14 : 0.0;
 
-    // Lazer ışını (namludan nişangaha)
+    // Merminin çarptığı noktada küçük kıvılcım/toz
     if (!zoomed && beam.value > 0 && beam.value < 1) {
       final a = 1 - beam.value;
-      for (final layer in [
-        [14.0, 0.15],
-        [7.0, 0.35],
-        [3.0, 0.9],
-      ]) {
-        canvas.drawLine(
-          muzzle,
-          c,
-          Paint()
-            ..color = accent.withOpacity(a * layer[1])
-            ..strokeWidth = layer[0]
-            ..strokeCap = StrokeCap.round,
-        );
-      }
-      canvas.drawLine(
-          muzzle,
-          c,
-          Paint()
-            ..color = Colors.white.withOpacity(a)
-            ..strokeWidth = 1.2);
-      canvas.drawCircle(c, 10 * a + 2, Paint()..color = accent.withOpacity(0.6 * a));
+      canvas.drawCircle(c, 3 + 9 * beam.value, Paint()..color = const Color(0xFFFFC266).withOpacity(0.55 * a));
     }
 
     if (zoomed) {
@@ -617,4 +683,67 @@ class _HudPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _HudPainter old) =>
       old.zoomed != zoomed || old.accent != accent || old.muzzle != muzzle;
+}
+
+
+class _Casing {
+  Offset p;
+  Offset v;
+  double rot;
+  final double vr;
+  double life = 1.1;
+  final double scale;
+  _Casing(this.p, this.v, this.rot, this.vr, this.scale);
+}
+
+class _Smoke {
+  Offset p;
+  double r;
+  double life;
+  final double maxLife;
+  _Smoke(this.p, this.r, this.life) : maxLife = life;
+}
+
+class _FxPainter extends CustomPainter {
+  _FxPainter(this.casings, this.smokes, Listenable tick) : super(repaint: tick);
+
+  final List<_Casing> casings;
+  final List<_Smoke> smokes;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (final m in smokes) {
+      final a = (m.life / m.maxLife).clamp(0.0, 1.0).toDouble();
+      canvas.drawCircle(
+        m.p,
+        m.r,
+        Paint()
+          ..shader = RadialGradient(colors: [
+            const Color(0xFFBFBFBF).withOpacity(0.35 * a),
+            const Color(0xFF9A9A9A).withOpacity(0.0),
+          ]).createShader(Rect.fromCircle(center: m.p, radius: m.r)),
+      );
+    }
+    for (final c in casings) {
+      canvas.save();
+      canvas.translate(c.p.dx, c.p.dy);
+      canvas.rotate(c.rot);
+      canvas.scale(c.scale);
+      const body = Rect.fromLTWH(-9, -3.2, 18, 6.4);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(body, const Radius.circular(2)),
+        Paint()
+          ..shader = const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFFFFE9A8), Color(0xFFD9A441), Color(0xFF8A5A12)],
+          ).createShader(body),
+      );
+      canvas.drawRect(const Rect.fromLTWH(7, -3.2, 2, 6.4), Paint()..color = const Color(0xFF6E470E));
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _FxPainter oldDelegate) => false;
 }

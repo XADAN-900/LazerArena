@@ -1,11 +1,11 @@
-# LAZER ARENA AR
+# TETİK AR
 
-Telefonun kamerasıyla **gerçek dünyada lazer savaşı** (Light Wars AR tarzı). Flutter ile yazıldı.
+Telefonun kamerasıyla **gerçek dünyada atış savaşı** (Light Wars AR tarzı). Flutter ile yazıldı.
 
 - **Çok oyunculu (2–6 kişi):** Aynı Wi‑Fi ağındaki (ya da bir telefonun hotspot'una bağlı) telefonlar birbirini bulur. Kamera rakibin vücudunu yapay zekâ ile algılar (Google ML Kit poz algılama). Nişangah vücudun üstündeyken ateş edersen vurursun, kafaya isabet daha çok hasar verir.
 - **Antrenman (tek kişi):** Odanın içinde süzülen saldırgan dronlar. Telefonun jiroskobu sayesinde dronlar gerçek dünyada yerinde durur, sen dönerek onları ararsın. Dalgalar zorlaşır, rekor kaydedilir.
-- **3 silah:** Foton Tabanca (dengeli), Plazma Tüfeği (basılı tut, seri atış), Kuantum Nişancı (dürbün, tek atışta büyük hasar).
-- Geri tepme animasyonu, namlu ateşi, lazer ışını, isabet işareti, hasar efekti, titreşim, yeniden doğma, skor tablosu, öldürme akışı.
+- **3 silah:** 9mm Tabanca (dengeli), Piyade Tüfeği (basılı tut, seri atış), Nişancı Tüfeği (dürbün, tek atışta büyük hasar).
+- Geri tepme animasyonu, namlu ateşi, duman, fırlayan boş kovanlar, gerçekçi silah sesleri, isabet işareti, hasar efekti, titreşim, yeniden doğma, skor tablosu, öldürme akışı.
 - Bütün sesler ve görseller bu proje için sıfırdan üretildi, telif sorunu yok (`assets/`).
 
 ---
@@ -19,7 +19,7 @@ Telefonun kamerasıyla **gerçek dünyada lazer savaşı** (Light Wars AR tarzı
    - Web'den yüklüyorsan: "Add file → Upload files" ile klasörün içeriğini sürükle.
    - Git ile: `git init && git add . && git commit -m "ilk" && git branch -M main && git remote add origin <depo-adresi> && git push -u origin main`
 3. Deponun **Actions** sekmesine gir. "APK Derle" otomatik başlar (yaklaşık 8–12 dakika).
-4. Bitince çalışmaya tıkla, en alttaki **Artifacts** bölümünden `LazerArena-APK` dosyasını indir. İçinden `LazerArena.apk` çıkar.
+4. Bitince çalışmaya tıkla, en alttaki **Artifacts** bölümünden APK'yı indir. Ya da **Releases** bölümünden `TetikAR.apk`'yı doğrudan indir.
 5. APK'yı telefona at ve kur ("bilinmeyen kaynaklara izin ver" demen gerekebilir).
 
 > Not: Web'den yüklerken `.github` klasörü görünmeyebilir. Görünmezse depoda **Add file → Create new file** ile `.github/workflows/build-apk.yml` adında dosya aç ve buradaki dosyanın içeriğini yapıştır.
@@ -28,12 +28,12 @@ Telefonun kamerasıyla **gerçek dünyada lazer savaşı** (Light Wars AR tarzı
 
 1. [Flutter](https://docs.flutter.dev/get-started/install/windows) ve Android Studio'yu (Android SDK için) kur. `flutter doctor` hepsi yeşil olsun.
 2. Bu klasörde **`build_apk.bat`** dosyasına çift tıkla.
-3. Bitince klasörde `LazerArena.apk` oluşur.
+3. Bitince klasörde `TetikAR.apk` oluşur.
 
 El ile yapmak istersen:
 
 ```bash
-flutter create --platforms=android --org com.xadan --project-name lazer_arena .
+flutter create --platforms=android --org com.xadan --project-name tetik_ar .
 flutter pub get
 dart run tool/prepare_android.dart
 flutter build apk --release

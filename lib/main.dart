@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/material.dart';
@@ -41,7 +42,11 @@ class GameApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Otomatik testler için: adb shell am start ... --es route /smoke-training
-    final route = PlatformDispatcher.instance.defaultRouteName;
+    var route = PlatformDispatcher.instance.defaultRouteName;
+    try {
+      final f = File('/sdcard/Android/data/com.xadan.tetik_ar/files/smoke_route.txt');
+      if (f.existsSync()) route = f.readAsStringSync().trim();
+    } catch (_) {}
     Widget home = const MenuScreen();
     if (route == '/smoke-training') home = const TrainingScreen();
     if (route == '/smoke-battle') home = const _SmokeBattle();

@@ -41,7 +41,7 @@ class NeonButton extends StatelessWidget {
                 }
               : null,
           child: Container(
-            padding: EdgeInsets.symmetric(horizontal: big ? 22 : 16, vertical: big ? 14 : 10),
+            padding: EdgeInsets.symmetric(horizontal: big ? 18 : 14, vertical: big ? 10 : 8),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: c, width: 2),
@@ -237,7 +237,7 @@ class _GridPainter extends CustomPainter {
       ..shader = RadialGradient(colors: [AppColors.neon.withOpacity(0.25), Colors.transparent])
           .createShader(Rect.fromCircle(center: Offset(cx, horizon), radius: size.width * 0.5));
     canvas.drawRect(rect, glow);
-    // Uzakta gezinen lazer ışınları
+    // Uzakta gezinen ışık izleri
     final t = anim.value * 2 * math.pi;
     final beam = Paint()
       ..strokeWidth = 3

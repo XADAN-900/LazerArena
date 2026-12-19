@@ -16,9 +16,13 @@ run_case () {
   name="$1"; route="$2"; wait="$3"
   adb shell am force-stop "$PKG"
   adb logcat -c
+  RF="/sdcard/Android/data/$PKG/files"
+  adb shell mkdir -p "$RF"
   if [ -n "$route" ]; then
+    adb shell "echo $route > $RF/smoke_route.txt"
     adb shell am start -n "$ACT" --es route "$route"
   else
+    adb shell rm -f "$RF/smoke_route.txt"
     adb shell am start -n "$ACT"
   fi
   sleep "$wait"
@@ -41,5 +45,6 @@ run_case () {
 run_case menu "" 25
 run_case training "/smoke-training" 25
 run_case battle "/smoke-battle" 30
+adb shell rm -f "/sdcard/Android/data/$PKG/files/smoke_route.txt"
 cat "$OUT/status.txt"
 exit 0

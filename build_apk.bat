@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-title Lazer Arena - APK Derleme
+title Tetik AR - APK Derleme
 cd /d "%~dp0"
 
 where flutter >nul 2>nul
@@ -12,7 +12,7 @@ if errorlevel 1 (
 
 if not exist android\app\src\main\AndroidManifest.xml (
   echo [1/4] Android iskeleti olusturuluyor...
-  call flutter create --platforms=android --org com.xadan --project-name lazer_arena .
+  call flutter create --platforms=android --org com.xadan --project-name tetik_ar .
   if errorlevel 1 goto :fail
 )
 
@@ -28,10 +28,10 @@ echo [4/4] APK derleniyor (ilk seferde 5-10 dakika surebilir)...
 call flutter build apk --release
 if errorlevel 1 goto :fail
 
-copy /y build\app\outputs\flutter-apk\app-release.apk LazerArena.apk >nul
+copy /y build\app\outputs\flutter-apk\app-release.apk TetikAR.apk >nul
 echo.
 echo ===============================================
-echo  BITTI!  LazerArena.apk bu klasorde hazir.
+echo  BITTI!  TetikAR.apk bu klasorde hazir.
 echo ===============================================
 pause
 exit /b 0

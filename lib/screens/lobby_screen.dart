@@ -408,7 +408,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
       onTap: () {
         setState(() => GameSettings.I.weaponIndex = i);
         GameSettings.I.save();
-        Sfx.I.play('reload', volume: 0.5);
+        Sfx.I.play('empty');
       },
       child: Container(
         margin: const EdgeInsets.only(right: 6),

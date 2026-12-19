@@ -9,9 +9,9 @@ permissions:
   contents: write
 
 env:
-  PROJECT_NAME: lazer_arena
-  PKG: com.xadan.lazer_arena
-  APK_NAME: LazerArena.apk
+  PROJECT_NAME: tetik_ar
+  PKG: com.xadan.tetik_ar
+  APK_NAME: TetikAR.apk
 
 jobs:
   build:
@@ -86,6 +86,7 @@ jobs:
           api-level: 30
           arch: x86_64
           target: google_apis
+          profile: pixel_5
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
           disable-animations: true
           script: bash tool/smoke_test.sh
