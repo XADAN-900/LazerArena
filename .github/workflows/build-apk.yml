@@ -37,7 +37,28 @@ jobs:
       - name: Release APK
         id: release
         continue-on-error: true
-        run: flutter build apk --release
+        shell: bash
+        run: |
+          set -o pipefail
+          if ! flutter build apk --release 2>&1 | tee release.log; then
+            MR=build/app/outputs/mapping/release/missing_rules.txt
+            if [ -f "$MR" ]; then
+              echo "R8 eksik sınıf kuralları ekleniyor ve tekrar deneniyor"
+              cat "$MR" >> android/app/proguard-rules.pro
+              flutter build apk --release 2>&1 | tee release.log
+            else
+              exit 1
+            fi
+          fi
+
+      - name: Release hatalarını göster
+        if: steps.release.outcome == 'failure'
+        shell: bash
+        run: |
+          grep -nE "error|Error|ERROR|What went wrong|Missing class|FAILURE" release.log | grep -v "^.*warning" | head -25 | while IFS= read -r line; do
+            echo "::error::${line:0:900}"
+          done
+          tail -40 release.log | sed 's/^/LOG: /'
 
       - name: Debug APK (release başarısız olursa yedek)
         if: steps.release.outcome == 'failure'
