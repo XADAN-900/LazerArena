@@ -135,6 +135,13 @@ import java.io.PrintWriter
 import java.io.StringWriter
 
 class MainActivity : FlutterActivity() {
+    // Otomatik test: adb shell am start -n ... --es smoke /smoke-training
+    override fun getInitialRoute(): String? {
+        val smoke = intent?.getStringExtra("smoke")
+        if (!smoke.isNullOrEmpty()) return smoke
+        return super.getInitialRoute()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installCrashHandler()
         super.onCreate(savedInstanceState)

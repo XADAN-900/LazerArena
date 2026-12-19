@@ -27,6 +27,7 @@ class GameSettings {
       vibration = p.getBool('vibration') ?? true;
       bestTraining = p.getInt('best') ?? 0;
       lastIp = p.getString('lastIp') ?? '';
+      if (!p.containsKey('name')) await save();
     } catch (_) {
       // Ayarlar okunamazsa varsayılanlarla devam et.
     }

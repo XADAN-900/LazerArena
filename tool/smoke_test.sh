@@ -20,7 +20,7 @@ run_case () {
   adb shell mkdir -p "$RF"
   if [ -n "$route" ]; then
     adb shell "echo $route > $RF/smoke_route.txt"
-    adb shell am start -n "$ACT" --es route "$route"
+    adb shell am start -n "$ACT" --es smoke "$route" --es route "$route"
   else
     adb shell rm -f "$RF/smoke_route.txt"
     adb shell am start -n "$ACT"
@@ -38,6 +38,7 @@ run_case () {
     adb exec-out screencap -p > "$OUT/${name}_after.png"
   fi
   adb logcat -d > "$OUT/${name}_logcat.txt"
+  grep -E "SMOKE|I flutter" "$OUT/${name}_logcat.txt" | head -20
   if adb shell pidof "$PKG" > /dev/null; then echo "ALIVE $name" >> "$OUT/status.txt"; else echo "DEAD $name" >> "$OUT/status.txt"; fi
   grep -nE "FATAL|AndroidRuntime|DART_ERROR|FLUTTER_ERROR|SIGSEGV|SIGABRT|E flutter|Exception" "$OUT/${name}_logcat.txt" | head -60 > "$OUT/${name}_errors.txt"
 }

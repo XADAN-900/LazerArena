@@ -47,6 +47,7 @@ class GameApp extends StatelessWidget {
       final f = File('/sdcard/Android/data/com.xadan.tetik_ar/files/smoke_route.txt');
       if (f.existsSync()) route = f.readAsStringSync().trim();
     } catch (_) {}
+    debugPrint('SMOKE route=$route');
     Widget home = const MenuScreen();
     if (route == '/smoke-training') home = const TrainingScreen();
     if (route == '/smoke-battle') home = const _SmokeBattle();
