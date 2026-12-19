@@ -700,8 +700,12 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
     final cs = math.cos(shift), sn = math.sin(shift);
     (double, double) rot(double x, double z) => (x * cs - z * sn, z * cs + x * sn);
     for (final s in _w.soldiers) {
-      (s.x, s.z) = rot(s.x, s.z);
-      (s.tx, s.tz) = rot(s.tx, s.tz);
+      final p1 = rot(s.x, s.z);
+      s.x = p1.$1;
+      s.z = p1.$2;
+      final p2 = rot(s.tx, s.tz);
+      s.tx = p2.$1;
+      s.tz = p2.$2;
       final (hx, hz) = rot(math.sin(s.heading), math.cos(s.heading));
       s.heading = math.atan2(hx, hz);
     }
