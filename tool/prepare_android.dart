@@ -52,9 +52,33 @@ void main() {
       final m = RegExp(r'^android\s*\{\s*\n', multiLine: true).firstMatch(ng);
       if (m != null) ng = ng.substring(0, m.end) + block + ng.substring(m.end);
     }
+    // R8 küçültmeyi kapat: eklentilerin sınıfları silinip uygulama çökmesin
+    if (!ng.contains('MinifyEnabled = false') && !ng.contains('minifyEnabled false')) {
+      final kts = path.endsWith('.kts');
+      final rel = RegExp(r'buildTypes\s*\{\s*\n(\s*)release\s*\{\s*\n').firstMatch(ng);
+      if (rel != null) {
+        final ind = '${rel.group(1)}    ';
+        final lines = kts
+            ? '${ind}isMinifyEnabled = false\n${ind}isShrinkResources = false\n'
+            : '${ind}minifyEnabled false\n${ind}shrinkResources false\n';
+        ng = ng.substring(0, rel.end) + lines + ng.substring(rel.end);
+      }
+    }
     if (ng != g) {
       f.writeAsStringSync(ng);
-      print('✓ $path: minSdk = 23, lint (release) kapalı');
+      print('✓ $path: minSdk = 23, lint kapalı, R8 kapalı');
+    }
+  }
+
+  // 2b) Çökme yakalayıcı: Java/Kotlin tarafında çökme olursa bir sonraki açılışta raporu gösterir
+  final kotlinDir = Directory('android/app/src/main/kotlin');
+  if (kotlinDir.existsSync()) {
+    for (final f in kotlinDir.listSync(recursive: true).whereType<File>()) {
+      if (!f.path.endsWith('MainActivity.kt')) continue;
+      final pkgLine = f.readAsLinesSync().firstWhere((l) => l.startsWith('package '), orElse: () => '');
+      if (pkgLine.isEmpty) continue;
+      f.writeAsStringSync('$pkgLine\n$_mainActivityBody');
+      print('✓ MainActivity çökme raporlayıcı eklendi');
     }
   }
 
@@ -92,3 +116,56 @@ void main() {
   }
   print('Hazır! Şimdi: flutter build apk --release');
 }
+
+const String _mainActivityBody = r'''
+import android.app.AlertDialog
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.os.Bundle
+import io.flutter.embedding.android.FlutterActivity
+import java.io.File
+import java.io.PrintWriter
+import java.io.StringWriter
+
+class MainActivity : FlutterActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        installCrashHandler()
+        super.onCreate(savedInstanceState)
+        showPreviousCrash()
+    }
+
+    private fun crashFile(): File = File(filesDir, "last_crash.txt")
+
+    private fun installCrashHandler() {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        val file = crashFile()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            try {
+                val sw = StringWriter()
+                error.printStackTrace(PrintWriter(sw))
+                file.writeText("Thread: " + thread.name + "\n" + sw.toString())
+            } catch (ignored: Throwable) {
+            }
+            previous?.uncaughtException(thread, error)
+        }
+    }
+
+    private fun showPreviousCrash() {
+        val f = crashFile()
+        if (!f.exists()) return
+        val text = try { f.readText() } catch (ignored: Throwable) { "" }
+        f.delete()
+        if (text.isBlank()) return
+        AlertDialog.Builder(this)
+            .setTitle("Uygulama önceki açılışta çöktü")
+            .setMessage(text.take(3500))
+            .setPositiveButton("Raporu kopyala") { _, _ ->
+                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("crash", text))
+            }
+            .setNegativeButton("Kapat", null)
+            .show()
+    }
+}
+''';

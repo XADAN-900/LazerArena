@@ -2,13 +2,21 @@ name: APK Derle
 
 on:
   push:
-    branches: ['**']
+    branches: [main]
   workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  PROJECT_NAME: lazer_arena
+  PKG: com.xadan.lazer_arena
+  APK_NAME: LazerArena.apk
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -25,7 +33,7 @@ jobs:
       - name: Android iskeletini oluştur
         run: |
           if [ ! -f android/app/src/main/AndroidManifest.xml ]; then
-            flutter create --platforms=android --org com.xadan --project-name lazer_arena .
+            flutter create --platforms=android --org com.xadan --project-name "$PROJECT_NAME" .
           fi
 
       - name: Paketleri indir
@@ -40,42 +48,79 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          if ! flutter build apk --release 2>&1 | tee release.log; then
-            MR=build/app/outputs/mapping/release/missing_rules.txt
-            if [ -f "$MR" ]; then
-              echo "R8 eksik sınıf kuralları ekleniyor ve tekrar deneniyor"
-              cat "$MR" >> android/app/proguard-rules.pro
-              flutter build apk --release 2>&1 | tee release.log
-            else
-              exit 1
-            fi
-          fi
+          flutter build apk --release 2>&1 | tee release.log
 
       - name: Release hatalarını göster
         if: steps.release.outcome == 'failure'
         shell: bash
         run: |
-          grep -nE "error|Error|ERROR|What went wrong|Missing class|FAILURE" release.log | grep -v "^.*warning" | head -25 | while IFS= read -r line; do
+          grep -nE "error|Error|ERROR|What went wrong|Missing class|FAILURE" release.log | head -25 | while IFS= read -r line; do
             echo "::error::${line:0:900}"
           done
-          tail -40 release.log | sed 's/^/LOG: /'
-
-      - name: Debug APK (release başarısız olursa yedek)
-        if: steps.release.outcome == 'failure'
-        run: flutter build apk --debug
+          exit 1
 
       - name: APK'yı topla
         run: |
           mkdir -p out
-          if [ -f build/app/outputs/flutter-apk/app-release.apk ]; then
-            cp build/app/outputs/flutter-apk/app-release.apk out/LazerArena.apk
-          else
-            cp build/app/outputs/flutter-apk/app-debug.apk out/LazerArena-debug.apk
-          fi
+          cp build/app/outputs/flutter-apk/app-release.apk "out/$APK_NAME"
           ls -la out
 
       - uses: actions/upload-artifact@v4
         with:
-          name: LazerArena-APK
+          name: APK
           path: out/
           retention-days: 30
+
+      - name: KVM'yi aç (emülatör için)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Emülatörde çalıştırma testi
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          APK: out/${{ env.APK_NAME }}
+        with:
+          api-level: 30
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
+          disable-animations: true
+          script: bash tool/smoke_test.sh
+
+      - name: Test sonuçlarını raporla
+        if: always()
+        shell: bash
+        run: |
+          [ -d ci_out ] || exit 0
+          cat ci_out/status.txt || true
+          while IFS= read -r l; do echo "::notice::STATUS $l"; done < ci_out/status.txt || true
+          for f in ci_out/*_errors.txt; do
+            n=$(basename "$f" _errors.txt)
+            head -20 "$f" | while IFS= read -r l; do echo "::warning::[$n] ${l:0:700}"; done
+          done
+          cd ci_out
+          git init -q -b ci-results
+          git config user.name "ci"
+          git config user.email "ci@users.noreply.github.com"
+          git add -A
+          git commit -qm "Test sonuçları #${{ github.run_number }}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" ci-results
+
+      - name: APK'yı yayınla (Releases + apk dalı)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "v1.${{ github.run_number }}" "out/$APK_NAME" \
+            --title "Sürüm 1.${{ github.run_number }}" \
+            --notes "Otomatik derleme. APK'yı indirip telefona kurun." --latest || true
+          mkdir apkbranch && cp "out/$APK_NAME" apkbranch/ && cd apkbranch
+          git init -q -b apk
+          git config user.name "ci"
+          git config user.email "ci@users.noreply.github.com"
+          git add -A
+          git commit -qm "APK #${{ github.run_number }}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" apk

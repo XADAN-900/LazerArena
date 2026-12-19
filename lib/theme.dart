@@ -65,3 +65,5 @@ ThemeData buildTheme() {
     useMaterial3: true,
   );
 }
+
+const String appTitle = 'Lazer Arena';
