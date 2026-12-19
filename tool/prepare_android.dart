@@ -42,10 +42,19 @@ void main() {
     final f = File(path);
     if (!f.existsSync()) continue;
     final g = f.readAsStringSync();
-    final ng = g.replaceAll('flutter.minSdkVersion', '23');
+    var ng = g.replaceAll('flutter.minSdkVersion', '23');
+    // Release derlemesinde çöken Android lint denetimini kapat
+    if (!ng.contains('checkReleaseBuilds')) {
+      final kts = path.endsWith('.kts');
+      final block = kts
+          ? '    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }\n'
+          : '    lint {\n        checkReleaseBuilds false\n        abortOnError false\n    }\n';
+      final m = RegExp(r'^android\s*\{\s*\n', multiLine: true).firstMatch(ng);
+      if (m != null) ng = ng.substring(0, m.end) + block + ng.substring(m.end);
+    }
     if (ng != g) {
       f.writeAsStringSync(ng);
-      print('✓ $path: minSdk = 23');
+      print('✓ $path: minSdk = 23, lint (release) kapalı');
     }
   }
 
