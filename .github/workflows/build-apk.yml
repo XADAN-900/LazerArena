@@ -1,0 +1,60 @@
+name: APK Derle
+
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Android iskeletini oluştur
+        run: |
+          if [ ! -f android/app/src/main/AndroidManifest.xml ]; then
+            flutter create --platforms=android --org com.xadan --project-name lazer_arena .
+          fi
+
+      - name: Paketleri indir
+        run: flutter pub get
+
+      - name: Android ayarlarını uygula
+        run: dart run tool/prepare_android.dart
+
+      - name: Release APK
+        id: release
+        continue-on-error: true
+        run: flutter build apk --release
+
+      - name: Debug APK (release başarısız olursa yedek)
+        if: steps.release.outcome == 'failure'
+        run: flutter build apk --debug
+
+      - name: APK'yı topla
+        run: |
+          mkdir -p out
+          if [ -f build/app/outputs/flutter-apk/app-release.apk ]; then
+            cp build/app/outputs/flutter-apk/app-release.apk out/LazerArena.apk
+          else
+            cp build/app/outputs/flutter-apk/app-debug.apk out/LazerArena-debug.apk
+          fi
+          ls -la out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LazerArena-APK
+          path: out/
+          retention-days: 30
