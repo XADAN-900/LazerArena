@@ -26,11 +26,6 @@ const POWERS = {
   strike:  { cost: 600, cd: 30 },
   turret:  { cost: 500, cd: 25, dur: 14 },
 };
-const TYPES = {
-  rifleman: { hp: 50, speed: 1.1, gun: 'AK47', tint: null, scale: 1.0, dmg: 1.0, rate: 1.0 },
-  commando: { hp: 90, speed: 1.35, gun: 'M4A1', tint: 0x4a5461, scale: 1.02, dmg: 1.25, rate: 0.8, run: true },
-  heavy:    { hp: 150, speed: 0.8, gun: 'Shotgun', tint: 0x6d7a48, scale: 1.1, dmg: 2.4, rate: 2.2 },
-};
 
 // ------------------------------------------------------------------ ses
 const AC = new (window.AudioContext || window.webkitAudioContext)();
@@ -92,7 +87,7 @@ const RINGTEX = (() => { const c = document.createElement('canvas'); c.width = c
 const loader = new GLTFLoader();
 const models = {};
 const loadBar = $('lbar');
-let loadedCount = 0; const TOTAL = 6;
+let loadedCount = 0; const TOTAL = 5;
 function loadModel(name) {
   return new Promise((res) => loader.load(`./models/${name}.glb`, (g) => { models[name] = g; loadedCount++; loadBar.style.width = (loadedCount / TOTAL * 100) + '%'; res(); },
     undefined, (e) => { console.error('model', name, e); loadedCount++; res(); }));
@@ -174,182 +169,158 @@ function buildViewmodel() {
   flashSprite.scale.setScalar(w.id === 'Luger' ? 0.2 : 0.3); flashSprite.position.set(0, 0.02, -w.len * 0.56); flashSprite.renderOrder = 12; grp.add(flashSprite);
 }
 
-// ------------------------------------------------------------------ asker (IK ile)
-const tv = new THREE.Vector3(), tv2 = new THREE.Vector3(), tv3 = new THREE.Vector3(), tq = new THREE.Quaternion(), tq2 = new THREE.Quaternion();
-function boneW(b, out) { return b.getWorldPosition(out); }
-function rotateBoneWorld(bone, dq) {
-  bone.updateWorldMatrix(true, false);
-  bone.getWorldQuaternion(tq); bone.parent.getWorldQuaternion(tq2);
-  tq.premultiply(dq); bone.quaternion.copy(tq2.invert().multiply(tq)); bone.updateMatrixWorld(true);
-}
-const _S = new THREE.Vector3(), _E = new THREE.Vector3(), _W = new THREE.Vector3(), _d = new THREE.Vector3(), _pv = new THREE.Vector3(), _E2 = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Quaternion();
-function twoBoneIK(upper, fore, hand, target, pole) {
-  boneW(upper, _S); boneW(fore, _E); boneW(hand, _W);
-  const a = _E.distanceTo(_S), b = _W.distanceTo(_E);
-  _d.subVectors(target, _S); const dist = Math.min(_d.length(), (a + b) * 0.998); _d.normalize();
-  _pv.subVectors(pole, _S); _pv.addScaledVector(_d, -_pv.dot(_d)); if (_pv.lengthSq() < 1e-8) _pv.set(0, -1, 0); _pv.normalize();
-  const x = (a * a - b * b + dist * dist) / (2 * dist), y = Math.sqrt(Math.max(a * a - x * x, 0));
-  _E2.copy(_S).addScaledVector(_d, x).addScaledVector(_pv, y);
-  _a.subVectors(_E, _S).normalize(); _b.subVectors(_E2, _S).normalize(); _q.setFromUnitVectors(_a, _b); rotateBoneWorld(upper, _q);
-  boneW(fore, _E); boneW(hand, _W);
-  tv3.copy(_S).addScaledVector(_d, dist);
-  _a.subVectors(_W, _E).normalize(); _b.subVectors(tv3, _E).normalize(); _q.setFromUnitVectors(_a, _b); rotateBoneWorld(fore, _q);
-}
-
-function mkSoldier(typeName, x, z, tx, tz) {
+// ------------------------------------------------------------------ düşman dronlar
+const tv = new THREE.Vector3(), tv2 = new THREE.Vector3(), tv3 = new THREE.Vector3(), tq = new THREE.Quaternion();
+const dBody = new THREE.BoxGeometry(0.26, 0.07, 0.40), dBat = new THREE.BoxGeometry(0.19, 0.06, 0.26), dArm = new THREE.BoxGeometry(0.40, 0.028, 0.045);
+const dMotor = new THREE.CylinderGeometry(0.034, 0.04, 0.06, 14), dBlade = new THREE.BoxGeometry(0.36, 0.004, 0.032), dGuard = new THREE.TorusGeometry(0.2, 0.007, 6, 28);
+const dDisc = new THREE.CircleGeometry(0.19, 20), dBall = new THREE.SphereGeometry(1, 14, 10), dCyl = new THREE.CylinderGeometry(1, 1, 1, 10);
+const discMat = new THREE.MeshBasicMaterial({ color: 0xcfd8e0, transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false });
+const TYPES = {
+  scout:   { hp: 40,  speed: 2.6, scale: 1.35, color: 0x9aa4ae, led: 0x35e0ff, dmg: 0.8, rate: 0.8, burst: 2, reward: 100, hmin: 1.0, hmax: 3.4, rad: 0.52 },
+  striker: { hp: 90,  speed: 1.9, scale: 1.6,  color: 0x3d4a38, led: 0xff3b30, dmg: 1.2, rate: 1.0, burst: 3, reward: 200, hmin: 0.9, hmax: 3.0, rad: 0.64 },
+  heavy:   { hp: 170, speed: 1.2, scale: 2.2, color: 0x24272c, led: 0xffa030, dmg: 2.4, rate: 1.9, burst: 1, reward: 350, hmin: 1.2, hmax: 2.8, rad: 0.90, twin: true },
+};
+function mkDrone(typeName, x, z, tx, tz) {
   const T = TYPES[typeName];
-  const proto = models.Soldier; const obj = SkeletonUtils.clone(proto.scene);
-  const root = new THREE.Group(); root.add(obj);
-  const k = 0.9824237;
-  obj.scale.setScalar(k * T.scale); obj.rotation.y = Math.PI;
-  const b = new THREE.Box3().setFromObject(obj); obj.position.y -= b.min.y;
-  obj.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.material = o.material.clone(); if (T.tint && o.material.color) o.material.color.multiply(new THREE.Color(T.tint)); } });
-  const mixer = new THREE.AnimationMixer(obj);
-  const clips = {}; proto.animations.forEach((a) => (clips[a.name] = a));
-  const walk = mixer.clipAction(clips[T.run ? 'Run' : 'Walk']), idle = mixer.clipAction(clips['Idle']);
-  walk.play(); idle.play(); idle.weight = 0; walk.weight = 1;
-  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), new THREE.MeshBasicMaterial({ map: BLOB, transparent: true, depthWrite: false }));
-  shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.01; root.add(shadow);
-  // tüfek
-  const gun = normGun(T.gun, T.gun === 'Shotgun' ? 0.85 : 0.84); const gunG = new THREE.Group(); const gi = gun; gi.rotation.y = Math.PI; gunG.add(gi); scene.add(gunG);
-  const flashS = new THREE.Sprite(new THREE.SpriteMaterial({ map: FLASH, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 }));
-  flashS.scale.setScalar(0.4); flashS.position.set(0, 0.02, 0.55); gunG.add(flashS);
-  scene.add(root);
-  const g = (n) => obj.getObjectByName('mixamorig' + n);
+  const root = new THREE.Group(), tilt = new THREE.Group(), model = new THREE.Group(); tilt.add(model); root.add(tilt); model.scale.setScalar(T.scale);
+  const mat = []; const mk = (o) => { const m = new THREE.MeshStandardMaterial(o); mat.push(m); return m; };
+  const mBody = mk({ color: T.color, metalness: 0.55, roughness: 0.42 }), mDark = mk({ color: 0x15171a, metalness: 0.6, roughness: 0.5 }), mMid = mk({ color: 0x4b525b, metalness: 0.7, roughness: 0.35 });
+  const add = (geo, m, p, r, s) => { const o = new THREE.Mesh(geo, m); if (p) o.position.set(...p); if (r) o.rotation.set(...r); if (s) o.scale.set(...s); o.frustumCulled = false; model.add(o); return o; };
+  add(dBody, mBody, [0, 0, 0]); add(dBat, mDark, [0, -0.055, 0.0]);
+  add(dBall, mBody, [0, 0.03, -0.02], null, [0.13, 0.055, 0.19]);
+  add(dBall, mDark, [0, 0.055, 0.04], null, [0.05, 0.02, 0.06]);
+  // kollar, motorlar, pervaneler
+  const rotors = [];
+  for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+    const ang = Math.atan2(sz, sx); const a = add(dArm, mMid, [sx * 0.13, 0.0, sz * 0.13], [0, -Math.atan2(sz, sx) * 1 + 0, 0]);
+    a.rotation.y = -ang; a.scale.x = 0.95;
+    const mx = sx * 0.265, mz = sz * 0.265;
+    add(dMotor, mDark, [mx, 0.03, mz]);
+    const rg = new THREE.Group(); rg.position.set(mx, 0.066, mz); model.add(rg);
+    for (let i = 0; i < 2; i++) { const b = new THREE.Mesh(dBlade, mDark); b.rotation.y = i * Math.PI / 2; rg.add(b); }
+    const d = new THREE.Mesh(dDisc, discMat); d.rotation.x = -Math.PI / 2; d.position.y = 0.004; rg.add(d);
+    rg.userData.dir = (sx * sz > 0 ? 1 : -1); rotors.push(rg);
+    const gd = add(dGuard, mMid, [mx, 0.036, mz], [Math.PI / 2, 0, 0]);
+    const led = new THREE.Mesh(dBall, new THREE.MeshBasicMaterial({ color: sz > 0 ? T.led : 0x30ff60 })); led.scale.setScalar(0.012); led.position.set(mx, 0.01, mz + sz * 0.045); model.add(led);
+  }
+  // kamera / gimbal (öne bakar = +Z)
+  add(dBall, mDark, [0, -0.085, 0.14], null, [0.058, 0.058, 0.058]);
+  const lens = new THREE.Mesh(dBall, new THREE.MeshBasicMaterial({ color: T.led })); lens.scale.setScalar(0.022); lens.position.set(0, -0.085, 0.195); model.add(lens);
+  const eyeGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: FLASH, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, color: T.led, opacity: 0.9 })); eyeGlow.scale.setScalar(0.14); eyeGlow.position.set(0, -0.085, 0.2); model.add(eyeGlow);
+  // silah namluları
+  const muzzles = [];
+  const barrels = T.twin ? [-0.075, 0.075] : [0.07];
+  for (const bx of barrels) {
+    add(dCyl, mDark, [bx, -0.09, 0.07], [Math.PI / 2, 0, 0], [0.016, 0.26, 0.016]);
+    add(dCyl, mMid, [bx, -0.09, 0.2], [Math.PI / 2, 0, 0], [0.022, 0.05, 0.022]);
+    const mz = new THREE.Group(); mz.position.set(bx, -0.09, 0.24); model.add(mz); muzzles.push(mz);
+  }
+  const flashS = new THREE.Sprite(new THREE.SpriteMaterial({ map: FLASH, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0, color: 0xff9060 })); flashS.scale.setScalar(0.35); flashS.position.set(0, -0.09, 0.3); model.add(flashS);
+  // iniş ayakları, anten
+  for (const sx of [-1, 1]) { add(dCyl, mMid, [sx * 0.1, -0.11, 0], [Math.PI / 2, 0, 0], [0.008, 0.36, 0.008]); add(dCyl, mMid, [sx * 0.1, -0.085, -0.12], null, [0.007, 0.055, 0.007]); add(dCyl, mMid, [sx * 0.1, -0.085, 0.12], null, [0.007, 0.055, 0.007]); }
+  add(dCyl, mDark, [-0.08, 0.1, -0.16], [0.3, 0, 0], [0.004, 0.14, 0.004]);
+  if (T.twin) { add(dBat, mMid, [0, 0.07, -0.02], null, [1.3, 1.2, 1.1]); }
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2), new THREE.MeshBasicMaterial({ map: BLOB, transparent: true, depthWrite: false }));
+  shadow.rotation.x = -Math.PI / 2; root.add(shadow);
+  const y0 = rnd(T.hmin, T.hmax);
+  root.position.set(x, y0 + 1.0, z); scene.add(root);
   const s = {
-    type: typeName, T, root, obj, mixer, walk, idle, shadow, gun: gunG, flashS,
-    bones: { rA: g('RightArm'), rF: g('RightForeArm'), rH: g('RightHand'), lA: g('LeftArm'), lF: g('LeftForeArm'), lH: g('LeftHand'), sp1: g('Spine1'), sp2: g('Spine2'), head: g('Head'), hips: g('Hips') },
-    hp: T.hp, maxHp: T.hp, dead: false, deadT: 0, deathKind: 0, standing: false, stateT: 0, standFor: 3, target: new THREE.Vector3(tx, 0, tz),
-    speed: T.speed * rnd(0.92, 1.1) + S.wave * 0.02, shootIn: rnd(1, 3), burst: 0, shotT: 0, flash: 0, hitFlash: 0, flinch: 0, flinchAxis: new THREE.Vector3(1, 0, 0),
-    yaw: Math.atan2(tx - x, tz - z), aim: 0, recoil: 0, stunned: 0, gunVel: null, mat: [],
+    type: typeName, T, root, tilt, model, rotors, muzzles, flashS, shadow, mat, gun: new THREE.Group(),
+    hp: T.hp, maxHp: T.hp, dead: false, deadT: 0, deathKind: 0, standing: false, stateT: 0, standFor: 3,
+    target: new THREE.Vector3(tx, y0, tz), vel: new THREE.Vector3(), phase: rnd(0, 6.28),
+    shootIn: rnd(1.2, 3), burst: 0, shotT: 0, flash: 0, hitFlash: 0, flinch: 0, flinchAxis: new THREE.Vector3(1, 0, 0),
+    yaw: Math.atan2(-x, -z), stunned: 0, spin: 1, mi: 0, speed: T.speed * rnd(0.92, 1.1) + S.wave * 0.03,
   };
-  obj.traverse((o) => { if (o.isMesh) s.mat.push(o.material); });
-  root.position.set(x, 0, z); root.rotation.y = s.yaw;
-  S.soldiers.push(s); return s;
+  root.rotation.y = s.yaw; S.soldiers.push(s); return s;
 }
-const aimDir = new THREE.Vector3(), gunPos = new THREE.Vector3(), rightV = new THREE.Vector3(), fwdV = new THREE.Vector3();
-const gm = new THREE.Matrix4(), ge = new THREE.Euler(), gq = new THREE.Quaternion();
-function placeGunAndArms(s, dt) {
-  const B = s.bones; if (!B.rA) return;
-  s.root.updateMatrixWorld(true);
-  fwdV.set(Math.sin(s.yaw), 0, Math.cos(s.yaw)); rightV.set(-Math.cos(s.yaw), 0, Math.sin(s.yaw)); // asker sağı
-  boneW(B.rA, tv); // sağ omuz
-  const toCam = tv2.set(camera.position.x - tv.x, camera.position.y - 0.25 - tv.y, camera.position.z - tv.z).normalize();
-  const low = tv3.copy(fwdV).multiplyScalar(0.94).addScaledVector(new THREE.Vector3(0, -1, 0), 0.34).normalize();
-  s.aim += ((s.standing ? 1 : 0.0) - s.aim) * Math.min(1, dt * 5);
-  aimDir.copy(low).lerp(toCam, s.aim).normalize();
-  const L = 0.84;
-  gunPos.copy(tv).addScaledVector(aimDir, L * 0.5 - 0.08).addScaledVector(rightV, -0.03).y -= 0.07;
-  if (s.recoil > 0) gunPos.addScaledVector(aimDir, -0.05 * s.recoil);
-  ge.set(-Math.asin(aimDir.y) - (s.recoil > 0 ? 0.04 * s.recoil : 0), Math.atan2(aimDir.x, aimDir.z), 0, 'YXZ'); gq.setFromEuler(ge);
-  s.gun.position.copy(gunPos); s.gun.quaternion.copy(gq);
-  s.gun.updateMatrixWorld(true);
-  // tutma noktaları (tüfek yerel uzayında)
-  const rg = tv.set(0, -0.085, -0.17).applyMatrix4(s.gun.matrixWorld).clone();
-  const lg = tv2.set(0, -0.05, 0.2).applyMatrix4(s.gun.matrixWorld).clone();
-  const downV = new THREE.Vector3(0, -1, 0);
-  const rPole = new THREE.Vector3().copy(rg).addScaledVector(rightV, 0.5).addScaledVector(downV, 0.6);
-  const lPole = new THREE.Vector3().copy(lg).addScaledVector(rightV, -0.5).addScaledVector(downV, 0.6).addScaledVector(fwdV, -0.2);
-  twoBoneIK(B.rA, B.rF, B.rH, rg, rPole);
-  twoBoneIK(B.lA, B.lF, B.lH, lg, lPole);
-  // eller silah yönüne döndürülsün
-  for (const [h, sgn] of [[B.rH, 1], [B.lH, -1]]) { h.getWorldQuaternion(tq); }
-}
-
 function waveTypes(n) {
   const arr = [];
-  for (let i = 0; i < n; i++) {
-    const r = Math.random();
-    arr.push(S.wave >= 4 && r < 0.18 ? 'heavy' : S.wave >= 2 && r < 0.5 ? 'commando' : 'rifleman');
-  }
+  for (let i = 0; i < n; i++) { const r = Math.random(); arr.push(S.wave >= 4 && r < 0.16 ? 'heavy' : S.wave >= 2 && r < 0.5 ? 'striker' : 'scout'); }
   return arr;
 }
 function lookYaw() { const f = tv.set(0, 0, -1).applyQuaternion(camera.quaternion); return Math.atan2(f.x, f.z); }
 function spawnWave() {
-  if (!models.Soldier) return;
+  if (!models.AK47) return;
   S.spawning = false; S.wave++;
   const n = Math.min(2 + S.wave, 9); const base = lookYaw();
   waveTypes(n).forEach((t, i) => {
     const ang = base + rnd(-1, 1) * (i === 0 ? 0.35 : 1.9);
-    const far = rnd(10, 14), near = rnd(4, 7.5), ta = ang + rnd(-0.3, 0.3);
-    mkSoldier(t, Math.sin(ang) * far, Math.cos(ang) * far, Math.sin(ta) * near, Math.cos(ta) * near);
+    const far = rnd(12, 17), near = rnd(3.5, 6.5), ta = ang + rnd(-0.3, 0.3);
+    mkDrone(t, Math.sin(ang) * far, Math.cos(ang) * far, Math.sin(ta) * near, Math.cos(ta) * near);
   });
-  banner(`DALGA ${S.wave}  ·  ${n} DÜŞMAN`); play('go', 0.7); hud();
+  banner(`DALGA ${S.wave}  ·  ${n} DRON`); play('go', 0.7); hud();
 }
 function newTarget(s) {
-  const a = rnd(0, Math.PI * 2), r = rnd(1.5, 4);
+  const a = rnd(0, Math.PI * 2), r = rnd(1.5, 4.5);
   const x = s.root.position.x + Math.cos(a) * r, z = s.root.position.z + Math.sin(a) * r;
-  const d = Math.hypot(x, z), dd = clamp(d, 3.5, 9);
-  s.target.set(x / d * dd, 0, z / d * dd); s.standing = false; s.stateT = 0;
+  const d = Math.max(0.01, Math.hypot(x, z)), dd = clamp(d, 3.0, 7.5);
+  s.target.set(x / d * dd, rnd(s.T.hmin, s.T.hmax), z / d * dd); s.standing = false; s.stateT = 0;
 }
 function lerpAngle(a, b, t) { const d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * t; }
 
 function updateSoldier(s, dt) {
-  if (s.hitFlash > 0) { s.hitFlash = Math.max(0, s.hitFlash - dt * 5); for (const m of s.mat) if (m.emissive) m.emissive.setRGB(s.hitFlash * 0.75, s.hitFlash * 0.45, s.hitFlash * 0.25); }
+  if (s.hitFlash > 0) { s.hitFlash = Math.max(0, s.hitFlash - dt * 5); for (const m of s.mat) m.emissive.setRGB(s.hitFlash * 0.8, s.hitFlash * 0.45, s.hitFlash * 0.2); }
   if (s.dead) return updateDead(s, dt);
   if (S.over) return;
   s.stunned = Math.max(0, s.stunned - dt);
-  s.mixer.update(dt * (s.stunned > 0 ? 0.25 : 1));
-  s.recoil = Math.max(0, s.recoil - dt * 10);
-  s.stateT += dt;
-  const p = s.root.position;
-  if (s.stunned > 0) { s.walk.timeScale = 0.2; }
-  else if (!s.standing) {
-    const dx = s.target.x - p.x, dz = s.target.z - p.z, d = Math.hypot(dx, dz);
-    if (d < 0.2) { s.standing = true; s.stateT = 0; s.standFor = rnd(2.5, 6); s.shootIn = rnd(0.4, 1.5); }
-    else {
-      const st = Math.min(d, s.speed * dt); p.x += dx / d * st; p.z += dz / d * st;
-      s.yaw = lerpAngle(s.yaw, Math.atan2(dx, dz), Math.min(1, dt * 7));
-      s.walk.timeScale = s.speed / (s.T.run ? 2.4 : 1.25); s.walk.weight = Math.min(1, s.walk.weight + dt * 6); s.idle.weight = Math.max(0, s.idle.weight - dt * 6);
-    }
-  } else {
-    s.yaw = lerpAngle(s.yaw, Math.atan2(-p.x, -p.z), Math.min(1, dt * 7));
-    s.idle.weight = Math.min(1, s.idle.weight + dt * 6); s.walk.weight = Math.max(0, s.walk.weight - dt * 6);
-    if (s.burst > 0) {
-      s.shotT -= dt;
-      if (s.shotT <= 0) { soldierFire(s); s.burst--; s.shotT = s.T.gun === 'Shotgun' ? 0.5 : 0.14 * s.T.rate; if (!s.burst) s.shootIn = (Math.max(0.8, 2.6 - S.wave * 0.12) + rnd(0, 1.8)) * s.T.rate; }
-    } else {
-      s.shootIn -= dt;
-      if (s.shootIn <= 0 && s.aim > 0.8) { s.burst = s.T.gun === 'Shotgun' ? 1 : 2 + Math.floor(rnd(0, 3)); s.shotT = 0; }
-      else if (s.stateT > s.standFor && s.burst === 0) newTarget(s);
-    }
+  s.recoil = Math.max(0, (s.recoil || 0) - dt * 10);
+  s.stateT += dt; s.phase += dt;
+  const p = s.root.position, want = tv3.copy(s.target);
+  const spinT = s.stunned > 0 ? 0.35 : 1; s.spin += (spinT - s.spin) * Math.min(1, dt * 4);
+  for (const r of s.rotors) r.rotation.y += dt * 55 * s.spin * r.userData.dir;
+  let dv = tv2.set(0, 0, 0);
+  if (s.stunned > 0) { p.y = Math.max(0.5, p.y - dt * 0.5); s.vel.multiplyScalar(0.9); }
+  else {
+    const dx = want.x - p.x, dy = want.y - p.y, dz = want.z - p.z, d = Math.hypot(dx, dy, dz);
+    if (!s.standing && d < 0.25) { s.standing = true; s.stateT = 0; s.standFor = rnd(2.5, 5.5); s.shootIn = rnd(0.4, 1.3); }
+    if (!s.standing) dv.set(dx / d, dy / d, dz / d).multiplyScalar(Math.min(s.speed, d * 2.2 + 0.3));
+    s.vel.lerp(dv, Math.min(1, dt * 2.4));
+    p.addScaledVector(s.vel, dt);
+    p.y += Math.sin(s.phase * 2.3) * 0.0016 * 60 * dt * 0.7;
   }
+  s.yaw = lerpAngle(s.yaw, Math.atan2(-p.x, -p.z), Math.min(1, dt * 4));
   s.root.rotation.y = s.yaw;
-  // vurulma tepkisi: gövde bükülür
-  if (s.flinch > 0) { s.flinch = Math.max(0, s.flinch - dt * 4); }
-  if (s.bones.sp1 && s.flinch > 0) { tq.setFromAxisAngle(s.flinchAxis, s.flinch * 0.5); s.bones.sp1.quaternion.premultiply(tq); s.bones.sp1.updateMatrixWorld(true); }
-  placeGunAndArms(s, dt);
+  // eğilme: hareket yönüne
+  const lx = s.vel.x * Math.cos(s.yaw) - s.vel.z * Math.sin(s.yaw), lz = s.vel.x * Math.sin(s.yaw) + s.vel.z * Math.cos(s.yaw);
+  const tx = clamp(lz * 0.14, -0.35, 0.35), tzr = clamp(-lx * 0.14, -0.35, 0.35);
+  s.tilt.rotation.x += (tx - s.tilt.rotation.x) * Math.min(1, dt * 6); s.tilt.rotation.z += (tzr - s.tilt.rotation.z) * Math.min(1, dt * 6);
+  if (s.flinch > 0) { s.flinch = Math.max(0, s.flinch - dt * 4); s.tilt.rotation.x += s.flinchAxis.x * s.flinch * 0.04; s.tilt.rotation.z += s.flinchAxis.z * s.flinch * 0.04; p.x += s.flinchAxis.x * s.flinch * dt * 0.8; }
+  s.shadow.position.y = -p.y + 0.012; const sh = clamp(1.3 - p.y * 0.12, 0.5, 1.2) * s.T.scale; s.shadow.scale.setScalar(sh); s.shadow.material.opacity = clamp(1 - p.y * 0.14, 0.35, 1);
+  // ateş
+  if (s.stunned <= 0 && s.standing) {
+    if (s.burst > 0) { s.shotT -= dt; if (s.shotT <= 0) { soldierFire(s); s.burst--; s.shotT = 0.16 * s.T.rate + (s.T.twin ? 0.3 : 0); if (!s.burst) s.shootIn = (Math.max(0.9, 2.7 - S.wave * 0.12) + rnd(0, 1.8)) * s.T.rate; } }
+    else { s.shootIn -= dt; if (s.shootIn <= 0) { s.burst = s.T.burst + (s.T.burst > 1 ? Math.floor(rnd(0, 2)) : 0); s.shotT = 0; } else if (s.stateT > s.standFor) newTarget(s); }
+  }
   s.flashS.material.opacity = s.flash > 0 ? 1 : 0; s.flashS.material.rotation = Math.random() * 6.28; if (s.flash > 0) s.flash -= dt;
 }
 function updateDead(s, dt) {
-  s.deadT += dt; const t = s.deadT;
-  const dur = 0.7, u = clamp(t / dur, 0, 1);
-  const e = u < 1 ? 1 - Math.pow(1 - u, 3) : 1;
-  const bounce = u >= 1 ? Math.exp(-(t - dur) * 7) * Math.sin((t - dur) * 18) * 0.05 : 0;
-  const k = s.deathKind;
-  s.mixer.update(t < 0.35 ? dt * 0.3 : 0);
-  s.shadow.material.opacity = 1;
-  const y = s.yaw;
-  if (k === 0) s.root.rotation.set(-1.52 * e + bounce, y, 0, 'YXZ'), s.root.position.y = 0.05 * e; // geriye
-  else if (k === 1) s.root.rotation.set(1.5 * e - bounce, y, 0, 'YXZ'), s.root.position.y = 0.06 * e; // öne
-  else s.root.rotation.set(-0.9 * e, y + 1.4 * e, 1.3 * e, 'YXZ'); // dönerek yana
-  // dizler: gövde alçalır
-  if (s.bones.hips && t < dur) s.bones.hips.position.y *= 1 - 0.25 * e;
-  // silah düşer
-  if (!s.gunVel) { s.gunVel = new THREE.Vector3(rnd(-1, 1), 1.6, rnd(-1, 1)); s.gunSpin = new THREE.Vector3(rnd(-6, 6), rnd(-6, 6), rnd(-6, 6)); }
-  if (s.gun.position.y > 0.04 || s.gunVel.y > 0) { s.gunVel.y -= 9.8 * dt; s.gun.position.addScaledVector(s.gunVel, dt); s.gun.rotation.x += s.gunSpin.x * dt; s.gun.rotation.z += s.gunSpin.z * dt;
-    if (s.gun.position.y < 0.04) { s.gun.position.y = 0.04; s.gunVel.set(0, 0, 0); s.gunSpin.multiplyScalar(0); } }
+  s.deadT += dt; const t = s.deadT, p = s.root.position;
   s.flashS.material.opacity = 0;
-  if (t > 3.2) { const f = clamp(1 - (t - 3.2) / 0.8, 0, 1); for (const m of s.mat) { m.transparent = true; m.opacity = f; } s.shadow.material.opacity = f; s.gun.traverse((o) => { if (o.isMesh) { o.material.transparent = true; o.material.opacity = f; } }); }
+  if (!s.fall) { s.fall = new THREE.Vector3(s.vel.x * 0.8 + rnd(-1, 1), 0.6, s.vel.z * 0.8 + rnd(-1, 1)); s.av = new THREE.Vector3(rnd(-6, 6), rnd(-9, 9), rnd(-6, 6)); }
+  if (!s.crashed) {
+    s.fall.y -= 9.8 * dt; p.addScaledVector(s.fall, dt);
+    s.tilt.rotation.x += s.av.x * dt; s.tilt.rotation.z += s.av.z * dt; s.root.rotation.y += s.av.y * dt;
+    for (const r of s.rotors) r.rotation.y += dt * 25 * Math.max(0, 1 - t * 0.9) * r.userData.dir;
+    if (Math.random() < dt * 40) puff(p.clone(), SMOKE, rnd(0.25, 0.5), 0.9, new THREE.Vector3(rnd(-0.2, 0.2), 0.5, rnd(-0.2, 0.2)), 0x555555, false);
+    if (Math.random() < dt * 18) puff(p.clone(), FLASH, rnd(0.08, 0.16), 0.3, new THREE.Vector3(rnd(-1, 1), rnd(0, 1.2), rnd(-1, 1)), 0xffa040, true);
+    s.shadow.position.y = -p.y + 0.012;
+    if (p.y < 0.14) {
+      p.y = 0.14; s.crashed = true; explosion(p.clone().setY(0), false); play('hit', 0.6, 0.5);
+      for (const m of s.mat) { m.color.multiplyScalar(0.3); m.emissive.setRGB(0, 0, 0); }
+      s.tilt.rotation.set(0.25, 0, 0.35); s.root.rotation.y = rnd(0, 6.28); s.tilt.position.y = 0; s.fall.set(0, 0, 0);
+    }
+  } else {
+    if (Math.random() < dt * 8 && t < 3) puff(p.clone().setY(0.2), SMOKE, rnd(0.3, 0.6), 1.4, new THREE.Vector3(rnd(-0.1, 0.1), 0.6, rnd(-0.1, 0.1)), 0x3a3a3a, false);
+  }
+  if (t > 3.2) { const f = clamp(1 - (t - 3.2) / 0.8, 0, 1); for (const m of s.mat) { m.transparent = true; m.opacity = f; } s.shadow.material.opacity = f * 0.5; s.model.visible = f > 0.02; }
 }
 function soldierFire(s) {
-  s.flash = 0.08; s.recoil = 1;
+  s.flash = 0.08; s.recoil = 1; s.mi = (s.mi + 1) % s.muzzles.length;
   const dist = s.root.position.length();
-  play(s.T.gun === 'Shotgun' ? 'shot_sniper' : 'shot_rifle', Math.max(0.1, 0.55 - dist * 0.04), rnd(0.93, 1.05));
-  s.flashS.getWorldPosition(tv);
+  play('shot_rifle', Math.max(0.1, 0.5 - dist * 0.035), rnd(1.25, 1.45));
+  s.muzzles[s.mi].getWorldPosition(tv); s.flashS.position.copy(s.muzzles[s.mi].position);
   const from = tv.clone(); const to = new THREE.Vector3(camera.position.x + rnd(-0.6, 0.6), camera.position.y - 0.2 + rnd(-0.4, 0.4), camera.position.z);
-  addTracer(from, to, 0.22);
-  casing(from.clone().addScaledVector(rightV.set(-Math.cos(s.yaw), 0, Math.sin(s.yaw)), -0.0), 1);
+  addTracer(from, to, 0.2, 0xff5a3a);
   const chance = clamp(0.7 - dist * 0.045 - (S.zoomed ? 0.05 : 0), 0.2, 0.7);
   if (Math.random() > chance) { if (dist < 7) play('hit', 0.1, 1.8); return; }
   const dmg = Math.min(5 + S.wave * 0.9, 13) * s.T.dmg;
@@ -364,8 +335,8 @@ function takeDamage(dmg, bearing) {
 }
 
 // ------------------------------------------------------------------ efektler
-function addTracer(from, to, life) {
-  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([from, to]), new THREE.LineBasicMaterial({ color: 0xffe6a0, transparent: true, opacity: 0.9 }));
+function addTracer(from, to, life, color) {
+  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([from, to]), new THREE.LineBasicMaterial({ color: color || 0xffe6a0, transparent: true, opacity: 0.9 }));
   scene.add(line); S.fx.push({ o: line, life, max: life, kind: 'line' });
 }
 function puff(p, tex, size, life, vel, color, additive) {
@@ -395,16 +366,15 @@ function hitTest(origin, dir) {
   let best = null;
   for (const s of S.soldiers) {
     if (s.dead) continue;
-    const base = s.root.position; const hs = s.T.scale;
-    const ox = origin.x - base.x, oz = origin.z - base.z;
-    const a = dir.x * dir.x + dir.z * dir.z, b = 2 * (ox * dir.x + oz * dir.z), R = 0.34 * hs, c = ox * ox + oz * oz - R * R;
-    const disc = b * b - 4 * a * c;
-    if (a > 1e-6 && disc >= 0) {
-      const t = (-b - Math.sqrt(disc)) / (2 * a);
-      if (t > 0) { const y = origin.y + dir.y * t; if (y >= 0 && y <= 1.88 * hs) { const kind = y > 1.52 * hs ? 'head' : 'body'; if (!best || t < best.t) best = { s, t, kind }; } }
+    const c = s.root.position, R = s.T.rad;
+    const oc = tv2.subVectors(origin, c), bb = oc.dot(dir), dd = bb * bb - (oc.lengthSq() - R * R);
+    if (dd < 0) continue;
+    const t = -bb - Math.sqrt(dd); if (t <= 0) continue;
+    if (!best || t < best.t) {
+      const hp = tv3.copy(origin).addScaledVector(dir, t);
+      const eye = tv.set(Math.sin(s.yaw), -0.05, Math.cos(s.yaw)).multiplyScalar(0.2 * s.T.scale).add(c);
+      best = { s, t, kind: hp.distanceTo(eye) < 0.17 * s.T.scale ? 'head' : 'body' };
     }
-    const hc = tv2.set(base.x, 1.68 * hs, base.z); const oc = tv3.subVectors(origin, hc); const bb = oc.dot(dir), dd = bb * bb - (oc.lengthSq() - 0.2 * 0.2);
-    if (dd >= 0) { const th = -bb - Math.sqrt(dd); if (th > 0 && (!best || th < best.t)) best = { s, t: th, kind: 'head' }; }
   }
   return best;
 }
@@ -431,7 +401,7 @@ function shoot() {
   if (S.ammo[S.wi] <= 0) setTimeout(() => { if (!S.reloading) reload(); }, 300);
   if (!hit) return;
   S.hits++; const s = hit.s; const head = hit.kind === 'head';
-  s.hp -= w.dmg * (head ? w.head : 1); s.hitFlash = 1; s.flinch = 1; s.flinchAxis.set(rnd(-1, 1), rnd(-0.5, 0.5), rnd(-1, 1)).normalize();
+  s.hp -= w.dmg * (head ? w.head : 1); s.hitFlash = 1; s.flinch = 1; s.shootIn = Math.max(s.shootIn, 0.4); s.flinchAxis.set(rnd(-1, 1), rnd(-0.5, 0.5), rnd(-1, 1)).normalize();
   spark(end, head);
   const hm = $('hit'); hm.className = 'hud' + (head ? ' head' : ''); hm.style.opacity = 1; clearTimeout(hm._t); hm._t = setTimeout(() => (hm.style.opacity = 0), 130);
   play('hit', 0.7);
@@ -439,12 +409,12 @@ function shoot() {
 }
 function killSoldier(s, head) {
   if (s.dead) return;
-  s.dead = true; s.deadT = 0; S.kills++; s.deathKind = Math.floor(rnd(0, 3)); s.mixer.timeScale = 1;
-  const reward = { rifleman: 120, commando: 200, heavy: 350 }[s.type];
+  s.dead = true; s.deadT = 0; S.kills++; s.deathKind = 0;
+  const reward = s.T.reward;
   S.score += 100 + S.wave * 10 + (head ? 50 : 0); S.money += reward + (head ? 80 : 0);
   play('kill', 0.7); toFlutter('haptic');
-  for (let i = 0; i < 4; i++) puff(s.root.position.clone().setY(0.1), SMOKE, rnd(0.6, 1.1), 1.2, new THREE.Vector3(rnd(-0.5, 0.5), 0.3, rnd(-0.5, 0.5)));
-  if (head) banner('KAFADAN VURUŞ!'); hud();
+  
+  if (head) banner('KRİTİK VURUŞ! (KAMERA)'); hud();
 }
 
 function reload() {
@@ -525,7 +495,7 @@ function updateTurret(t, dt) {
   t.next -= dt;
   if (t.next <= 0 && Math.abs(lerpAngle(t.yaw, want, 1) - t.yaw) < 0.12) {
     t.next = 0.12; t.fl.material.opacity = 1; play('shot_rifle', 0.28, rnd(1.1, 1.25));
-    t.fl.getWorldPosition(tv); const to = best.root.position.clone().setY(1.2 + rnd(-0.3, 0.3)); addTracer(tv.clone(), to, 0.08); spark(to, false);
+    t.fl.getWorldPosition(tv); const to = best.root.position.clone(); addTracer(tv.clone(), to, 0.08); spark(to, false);
     best.hp -= 9; best.hitFlash = 1; best.flinch = 1; if (best.hp <= 0) killSoldier(best, false);
   }
   return true;
@@ -569,7 +539,7 @@ function drawRadar() {
   for (const s of S.soldiers) {
     if (s.dead) continue; const dx = s.root.position.x, dz = s.root.position.z; const d = Math.hypot(dx, dz); const a = Math.atan2(dx, dz) - fy;
     const r = Math.min(d / 14, 1) * (c - 5); const x = c + Math.sin(-a) * r * -1, y = c - Math.cos(a) * r;
-    radar.fillStyle = s.type === 'heavy' ? '#ff9a30' : s.type === 'commando' ? '#c07bff' : '#ff3b30'; radar.beginPath(); radar.arc(c + Math.sin(a) * r, c - Math.cos(a) * r, 3, 0, 7); radar.fill();
+    radar.fillStyle = s.type === 'heavy' ? '#ff9a30' : s.type === 'striker' ? '#c07bff' : '#35e0ff'; radar.beginPath(); radar.arc(c + Math.sin(a) * r, c - Math.cos(a) * r, 3, 0, 7); radar.fill();
   }
   for (const t of S.turrets) { const dx = t.g.position.x, dz = t.g.position.z; const a = Math.atan2(dx, dz) - fy; const r = Math.min(Math.hypot(dx, dz) / 14, 1) * (c - 5); radar.fillStyle = '#4fc3f7'; radar.fillRect(c + Math.sin(a) * r - 2, c - Math.cos(a) * r - 2, 4, 4); }
 }
@@ -628,7 +598,7 @@ function frame() {
   for (const k of Object.keys(S.cd)) if (S.cd[k] > 0) S.cd[k] = Math.max(0, S.cd[k] - dt);
   if (S.shield > 0) { S.shield -= dt; $('shield').style.display = 'block'; if (S.shield <= 0) { S.shield = 0; $('shield').style.display = 'none'; banner('KALKAN BİTTİ'); } } else $('shield').style.display = 'none';
   if (S.flashWhite > 0) { S.flashWhite = Math.max(0, S.flashWhite - dt * 0.45); $('white').style.opacity = Math.min(1, S.flashWhite * 1.6); S.stun = S.flashWhite; } else { $('white').style.opacity = 0; S.stun = 0; }
-  if (!S.over && !S.spawning && models.Soldier && S.wave > 0 && S.soldiers.filter((s) => !s.dead).length === 0) {
+  if (!S.over && !S.spawning && models.AK47 && S.wave > 0 && S.soldiers.filter((s) => !s.dead).length === 0) {
     S.spawning = true; S.hp = Math.min(100, S.hp + 25); S.armor = Math.min(100, S.armor + 25); S.money += 100; banner('BÖLGE TEMİZ!  +25 CAN  +25 ZIRH  +$100'); play('respawn'); hud();
     setTimeout(() => { if (!S.over) spawnWave(); }, 2800);
   }
@@ -640,7 +610,7 @@ function frame() {
 (async function main() {
   try {
     await Promise.all([loadSfx(['shot_pistol', 'shot_rifle', 'shot_sniper', 'reload_pistol', 'reload_rifle', 'reload_sniper', 'hit', 'kill', 'damage', 'death', 'empty', 'go', 'respawn', 'explosion', 'beep']),
-      ...['Soldier', 'AK47', 'M4A1', 'Luger', 'Shotgun', 'Sniper'].map(loadModel)]);
+      ...['AK47', 'M4A1', 'Luger', 'Shotgun', 'Sniper'].map(loadModel)]);
     S.ammo = WEAPONS.map((w) => w.mag); buildViewmodel(); hud(); startCamera(); $('load').style.display = 'none'; frame(); setTimeout(spawnWave, 600); toFlutter('ready');
   } catch (e) { $('ltxt').textContent = 'HATA: ' + e; console.error(e); toFlutter('error:' + e); }
 })();
