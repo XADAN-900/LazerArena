@@ -24,8 +24,4 @@ flutter:
     - assets/images/
     - assets/sfx/
     - assets/ar/
-    - assets/ar/lib/
-    - assets/ar/lib/jsm/loaders/
-    - assets/ar/lib/jsm/utils/
-    - assets/ar/lib/jsm/environments/
     - assets/ar/models/

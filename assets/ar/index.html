@@ -15,7 +15,7 @@
   .bar>i{display:block;height:100%;width:100%;transition:width .15s}
   #hpb{background:linear-gradient(90deg,#d33,#3d6)} #arb{background:#4fc3f7}
   .row{display:flex;gap:12px;font-weight:700;font-size:15px;letter-spacing:1px;align-items:center}
-  #wave{top:6px;left:0;right:0;text-align:center;font-weight:700;letter-spacing:2px}
+  #wave{top:6px;left:0;right:100px;text-align:center;font-weight:700;letter-spacing:2px}
   #wave b{display:block;font-size:22px} #wave span{font-size:13px;opacity:.75}
   #banner{top:22%;left:0;right:0;text-align:center;font-size:26px;font-weight:700;letter-spacing:3px;color:#ffd24a;opacity:0;transition:opacity .25s}
   #cross{left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px}
@@ -43,6 +43,9 @@
   #over button{margin-top:14px;font:700 18px Rajdhani,sans-serif;letter-spacing:2px;padding:10px 28px;border-radius:10px;border:2px solid #ffa62b;background:#ffa62b33;color:#fff}
   #load{position:fixed;inset:0;background:#0b0e12;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font-weight:700;letter-spacing:3px}
   #load b{font-size:34px} #load div{width:240px;height:6px;background:#fff2;border-radius:3px;overflow:hidden}#load i{display:block;height:100%;width:0;background:#ffa62b}
+  #powers{position:fixed;left:50%;bottom:calc(6px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:8px}
+  .pw{width:58px;height:54px;border-radius:10px;background:#0007;border:2px solid #4fc3f7aa;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:700;font-size:9px;letter-spacing:1px;line-height:1.1;backdrop-filter:blur(3px)}
+  .pw b{font-size:20px;line-height:1}.pw small{font-size:11px;color:#ffd24a}.pw.off{opacity:.45;border-color:#fff3}
   #dbg{position:fixed;left:4px;bottom:2px;font:10px monospace;color:#fff8;pointer-events:none}
 </style>
 </head>
@@ -51,6 +54,11 @@
 <canvas id="gl"></canvas>
 
 <div class="hud" id="vig"></div>
+<div class="hud" id="shield" style="display:none;inset:0;opacity:.55;background:radial-gradient(ellipse at center,#0000 40%,#2aa8ff88 78%,#9fe4ffcc 100%);box-shadow:inset 0 0 60px #4fc3f7"></div>
+<div class="hud" id="white" style="inset:0;background:#fff;opacity:0"></div>
+<div class="hud" id="scope" style="display:none;inset:0;background:radial-gradient(circle at center,#0000 0,#0000 31%,#000 32%);"><i style="position:absolute;left:0;right:0;top:50%;height:1px;background:#000"></i><i style="position:absolute;top:0;bottom:0;left:50%;width:1px;background:#000"></i></div>
+<div class="hud" id="dind" style="left:50%;top:50%;width:0;height:0;opacity:0;transition:opacity .3s"><i style="position:absolute;left:-40px;top:-110px;width:80px;height:26px;background:linear-gradient(#f00d,#f000);clip-path:polygon(50% 0,100% 100%,0 100%)"></i></div>
+<canvas class="hud" id="radar" width="92" height="92" style="top:calc(8px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));width:92px;height:92px"></canvas>
 <div class="hud" id="top">
   <div class="bar"><i id="hpb"></i></div>
   <div class="bar" style="height:8px"><i id="arb"></i></div>
@@ -63,6 +71,12 @@
 <div class="hud" id="ammo"><small id="wname"></small><b id="mag">0</b> <span id="res"></span></div>
 
 <div class="btn" id="x">✕</div>
+<div id="powers">
+  <div class="pw" id="p_shield"><b>🛡</b><span>KALKAN</span><small></small></div>
+  <div class="pw" id="p_flash"><b>✸</b><span>FLAŞ</span><small></small></div>
+  <div class="pw" id="p_strike"><b>✈</b><span>HAVA</span><small></small></div>
+  <div class="pw" id="p_turret"><b>⚙</b><span>TARET</span><small></small></div>
+</div>
 <div class="btn" id="fire">ATEŞ</div>
 <div class="btn" id="fire2">ATEŞ</div>
 <div class="btn" id="rel">ŞARJÖR</div>
@@ -73,9 +87,6 @@
 <div id="load"><b>BLACKSITE</b><span id="ltxt">SAHA HAZIRLANIYOR</span><div><i id="lbar"></i></div></div>
 <div id="dbg"></div>
 
-<script type="importmap">
-{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/jsm/"}}
-</script>
-<script type="module" src="./game.js"></script>
+<script src="./game.js"></script>
 </body>
 </html>
