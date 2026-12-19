@@ -3,7 +3,7 @@
 Telefonun kamerasıyla **gerçek dünyada atış savaşı** (Light Wars AR tarzı). Flutter ile yazıldı.
 
 - **Çok oyunculu (2–6 kişi):** Aynı Wi‑Fi ağındaki (ya da bir telefonun hotspot'una bağlı) telefonlar birbirini bulur. Kamera rakibin vücudunu yapay zekâ ile algılar (Google ML Kit poz algılama). Nişangah vücudun üstündeyken ateş edersen vurursun, kafaya isabet daha çok hasar verir.
-- **Antrenman (tek kişi):** Odanın zemininde yürüyen, siper alıp sana ateş eden düşman askerler (AR yerleştirme; insan algılama yok). Telefonun jiroskobu sayesinde askerler gerçek dünyada yerinde durur. Dalgalar zorlaşır, rekor kaydedilir.
+- **Antrenman (tek kişi):** Odanın zemininde yürüyen, siper alıp sana ateş eden düşman askerler (gerçek zamanlı 3D, three.js; insan algılama yok). Kamera önünde animasyonlu askerler, telefonu çevirdikçe yerinde kalır. Dalgalar zorlaşır, rekor kaydedilir.
 - **3 silah:** 9mm Tabanca (dengeli), Piyade Tüfeği (basılı tut, seri atış), Nişancı Tüfeği (dürbün, tek atışta büyük hasar).
 - Geri tepme animasyonu, namlu ateşi, duman, fırlayan boş kovanlar, gerçekçi silah sesleri, isabet işareti, hasar efekti, titreşim, yeniden doğma, skor tablosu, öldürme akışı.
 - Bütün sesler ve görseller bu proje için sıfırdan üretildi, telif sorunu yok (`assets/`).

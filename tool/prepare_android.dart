@@ -33,6 +33,7 @@ void main() {
     final i = m.indexOf('<application');
     m = m.substring(0, i) + add.toString() + '\n    ' + m.substring(i);
   }
+  if (!m.contains('usesCleartextTraffic')) m = m.replaceFirst('<application', '<application android:usesCleartextTraffic="true"');
   m = m.replaceFirst(RegExp(r'android:label="[^"]*"'), 'android:label="Blacksite AR"');
   manifestFile.writeAsStringSync(m);
   print('✓ AndroidManifest.xml güncellendi');

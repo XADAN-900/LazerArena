@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Blacksite AR</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:none}
+  html,body{margin:0;height:100%;overflow:hidden;background:#0b0e12;font-family:Rajdhani,Roboto,Arial,sans-serif;color:#fff}
+  #cam{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;background:linear-gradient(#5d7f9a,#8fa58a 55%,#59644f)}
+  #gl{position:fixed;inset:0;width:100%;height:100%}
+  .hud{position:fixed;pointer-events:none;text-shadow:0 1px 4px #000,0 0 8px #000}
+  #top{top:calc(8px + env(safe-area-inset-top));left:62px;display:flex;flex-direction:column;gap:4px}
+  .bar{width:190px;height:12px;background:#0008;border:1px solid #fff4;border-radius:7px;overflow:hidden}
+  .bar>i{display:block;height:100%;width:100%;transition:width .15s}
+  #hpb{background:linear-gradient(90deg,#d33,#3d6)} #arb{background:#4fc3f7}
+  .row{display:flex;gap:12px;font-weight:700;font-size:15px;letter-spacing:1px;align-items:center}
+  #wave{top:6px;left:0;right:0;text-align:center;font-weight:700;letter-spacing:2px}
+  #wave b{display:block;font-size:22px} #wave span{font-size:13px;opacity:.75}
+  #banner{top:22%;left:0;right:0;text-align:center;font-size:26px;font-weight:700;letter-spacing:3px;color:#ffd24a;opacity:0;transition:opacity .25s}
+  #cross{left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px}
+  #cross i{position:absolute;background:#fff;box-shadow:0 0 3px #000}
+  #cross .a{left:21px;top:0;width:2px;height:15px}#cross .b{left:21px;bottom:0;width:2px;height:15px}
+  #cross .c{top:21px;left:0;height:2px;width:15px}#cross .d{top:21px;right:0;height:2px;width:15px}
+  #cross.lock i{background:#ff3b30}
+  #hit{left:50%;top:50%;width:30px;height:30px;margin:-15px;opacity:0;transition:opacity .25s}
+  #hit:before,#hit:after{content:"";position:absolute;left:14px;top:-4px;width:2px;height:38px;background:#fff;transform:rotate(45deg)}
+  #hit:after{transform:rotate(-45deg)} #hit.head:before,#hit.head:after{background:#ff3b30}
+  #vig{inset:0;background:radial-gradient(ellipse at center,#0000 45%,#f00c 100%);opacity:0;transition:opacity .35s}
+  #ammo{right:calc(18px + env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom));text-align:right;font-weight:700}
+  #ammo small{display:block;font-size:12px;letter-spacing:2px;opacity:.8}
+  #ammo b{font-size:34px} #ammo span{font-size:16px;opacity:.7}
+  .btn{position:fixed;border-radius:50%;background:#0006;border:2px solid #fff6;display:flex;align-items:center;justify-content:center;font-weight:700;letter-spacing:1px;font-size:11px;text-align:center;backdrop-filter:blur(3px)}
+  .btn.on{background:#fff4}
+  #fire{width:104px;height:104px;right:calc(34px + env(safe-area-inset-right));bottom:calc(86px + env(safe-area-inset-bottom));border-color:#ffa62b;background:#ffa62b33;font-size:14px}
+  #fire2{width:84px;height:84px;left:calc(34px + env(safe-area-inset-left));bottom:calc(46px + env(safe-area-inset-bottom));border-color:#ffa62b;background:#ffa62b33;font-size:13px}
+  #rel{width:56px;height:56px;right:calc(160px + env(safe-area-inset-right));bottom:calc(30px + env(safe-area-inset-bottom))}
+  #sw{width:56px;height:56px;right:calc(160px + env(safe-area-inset-right));bottom:calc(100px + env(safe-area-inset-bottom))}
+  #aim{width:56px;height:56px;right:calc(176px + env(safe-area-inset-right));bottom:calc(172px + env(safe-area-inset-bottom))}
+  #x{left:calc(10px + env(safe-area-inset-left));top:calc(8px + env(safe-area-inset-top));width:40px;height:40px;font-size:20px}
+  #over{position:fixed;inset:0;background:#000b;display:none;align-items:center;justify-content:center;flex-direction:column;gap:6px;text-align:center}
+  #over h1{margin:0;font-size:44px;color:#ff3b30;letter-spacing:4px} #over p{margin:0;font-size:18px}
+  #over button{margin-top:14px;font:700 18px Rajdhani,sans-serif;letter-spacing:2px;padding:10px 28px;border-radius:10px;border:2px solid #ffa62b;background:#ffa62b33;color:#fff}
+  #load{position:fixed;inset:0;background:#0b0e12;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font-weight:700;letter-spacing:3px}
+  #load b{font-size:34px} #load div{width:240px;height:6px;background:#fff2;border-radius:3px;overflow:hidden}#load i{display:block;height:100%;width:0;background:#ffa62b}
+  #dbg{position:fixed;left:4px;bottom:2px;font:10px monospace;color:#fff8;pointer-events:none}
+</style>
+</head>
+<body>
+<video id="cam" autoplay playsinline muted></video>
+<canvas id="gl"></canvas>
+
+<div class="hud" id="vig"></div>
+<div class="hud" id="top">
+  <div class="bar"><i id="hpb"></i></div>
+  <div class="bar" style="height:8px"><i id="arb"></i></div>
+  <div class="row"><span id="hpn">100</span><span style="color:#4fc3f7" id="arn">100</span><span style="color:#ffd24a" id="money">$0</span></div>
+</div>
+<div class="hud" id="wave"><b id="waven">DALGA 1</b><span id="left"></span></div>
+<div class="hud" id="banner"></div>
+<div class="hud" id="cross"><i class="a"></i><i class="b"></i><i class="c"></i><i class="d"></i></div>
+<div class="hud" id="hit"></div>
+<div class="hud" id="ammo"><small id="wname"></small><b id="mag">0</b> <span id="res"></span></div>
+
+<div class="btn" id="x">✕</div>
+<div class="btn" id="fire">ATEŞ</div>
+<div class="btn" id="fire2">ATEŞ</div>
+<div class="btn" id="rel">ŞARJÖR</div>
+<div class="btn" id="sw">SİLAH</div>
+<div class="btn" id="aim">NİŞAN</div>
+
+<div id="over"><h1>VURULDUN</h1><p id="ostat"></p><p id="obest"></p><button id="again">TEKRAR</button><button id="menu">MENÜ</button></div>
+<div id="load"><b>BLACKSITE</b><span id="ltxt">SAHA HAZIRLANIYOR</span><div><i id="lbar"></i></div></div>
+<div id="dbg"></div>
+
+<script type="importmap">
+{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/jsm/"}}
+</script>
+<script type="module" src="./game.js"></script>
+</body>
+</html>
