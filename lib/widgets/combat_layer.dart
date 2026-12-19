@@ -33,10 +33,11 @@ class CombatLayer extends StatefulWidget {
   final ValueChanged<bool>? onZoom;
   final VoidCallback? onSwitchWeapon;
 
-  static Rect gunRect(Size s) {
-    final w = s.height * 1.15;
-    final h = w * 0.7;
-    return Rect.fromLTWH(s.width - w * 0.96, s.height - h * 0.78, w, h);
+  static Rect gunRect(Size s, Weapon wp) {
+    final k = s.height * 1.7 / 1600;
+    final w = wp.src.width * k;
+    final h = wp.src.height * k;
+    return Rect.fromLTWH(s.width - w + s.height * 0.01, s.height - h + s.height * 0.01, w, h);
   }
 
   @override
@@ -109,7 +110,7 @@ class CombatLayerState extends State<CombatLayer> with TickerProviderStateMixin 
   void _spawnCasing() {
     if (!mounted || _size.isEmpty) return;
     final w = widget.weapon;
-    final gun = CombatLayer.gunRect(_size);
+    final gun = CombatLayer.gunRect(_size, widget.weapon);
     final ej = Offset(gun.left + gun.width * w.eject.dx, gun.top + gun.height * w.eject.dy);
     _casings.add(_Casing(
       ej,
@@ -228,7 +229,7 @@ class CombatLayerState extends State<CombatLayer> with TickerProviderStateMixin 
     // Namlu dumanı + boş kovan
     final w = widget.weapon;
     if (!zoomed && !_size.isEmpty) {
-      final gun = CombatLayer.gunRect(_size);
+      final gun = CombatLayer.gunRect(_size, widget.weapon);
       final mz = Offset(gun.left + gun.width * w.muzzle.dx, gun.top + gun.height * w.muzzle.dy);
       _smokes.add(_Smoke(mz, 10 + _rng.nextDouble() * 8, 0.7 + _rng.nextDouble() * 0.4));
       _startFx();
@@ -277,7 +278,7 @@ class CombatLayerState extends State<CombatLayer> with TickerProviderStateMixin 
     return LayoutBuilder(builder: (context, cons) {
       final size = Size(cons.maxWidth, cons.maxHeight);
       _size = size;
-      final gun = CombatLayer.gunRect(size);
+      final gun = CombatLayer.gunRect(size, w);
       final muzzle = Offset(gun.left + gun.width * w.muzzle.dx, gun.top + gun.height * w.muzzle.dy);
       return Stack(
         fit: StackFit.expand,

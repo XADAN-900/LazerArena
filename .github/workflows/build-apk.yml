@@ -9,10 +9,10 @@ permissions:
   contents: write
 
 env:
-  PROJECT_NAME: tetik_ar
-  PKG: com.xadan.tetik_ar
-  APK_NAME: TetikAR-universal.apk
-  APK_ARM: TetikAR.apk
+  PROJECT_NAME: blacksite_ar
+  PKG: com.xadan.blacksite_ar
+  APK_NAME: BlacksiteAR-universal.apk
+  APK_ARM: BlacksiteAR.apk
 
 jobs:
   build:
@@ -120,7 +120,7 @@ jobs:
         run: |
           gh release create "v1.${{ github.run_number }}" "out/$APK_ARM" "out/$APK_NAME" \
             --title "Sürüm 1.${{ github.run_number }}" \
-            --notes "TetikAR.apk: çoğu telefon için (arm64, küçük). Kurulmazsa TetikAR-universal.apk." --latest || true
+            --notes "BlacksiteAR.apk: çoğu telefon için (arm64, küçük). Kurulmazsa BlacksiteAR-universal.apk." --latest || true
           mkdir apkbranch && cp "out/$APK_ARM" apkbranch/ && cd apkbranch
           git init -q -b apk
           git config user.name "ci"

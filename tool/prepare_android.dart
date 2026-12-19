@@ -7,7 +7,7 @@ void main() {
   final manifestFile = File('android/app/src/main/AndroidManifest.xml');
   if (!manifestFile.existsSync()) {
     stderr.writeln('android klasörü bulunamadı. Önce şunu çalıştırın:');
-    stderr.writeln('  flutter create --platforms=android --org com.xadan --project-name tetik_ar .');
+    stderr.writeln('  flutter create --platforms=android --org com.xadan --project-name blacksite_ar .');
     exit(1);
   }
 
@@ -33,7 +33,7 @@ void main() {
     final i = m.indexOf('<application');
     m = m.substring(0, i) + add.toString() + '\n    ' + m.substring(i);
   }
-  m = m.replaceFirst(RegExp(r'android:label="[^"]*"'), 'android:label="Tetik AR"');
+  m = m.replaceFirst(RegExp(r'android:label="[^"]*"'), 'android:label="Blacksite AR"');
   manifestFile.writeAsStringSync(m);
   print('✓ AndroidManifest.xml güncellendi');
 

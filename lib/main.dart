@@ -44,7 +44,7 @@ class GameApp extends StatelessWidget {
     // Otomatik testler için: adb shell am start ... --es route /smoke-training
     var route = PlatformDispatcher.instance.defaultRouteName;
     try {
-      final f = File('/sdcard/Android/data/com.xadan.tetik_ar/files/smoke_route.txt');
+      final f = File('/sdcard/Android/data/com.xadan.blacksite_ar/files/smoke_route.txt');
       if (f.existsSync()) route = f.readAsStringSync().trim();
     } catch (_) {}
     debugPrint('SMOKE route=$route');

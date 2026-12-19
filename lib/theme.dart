@@ -66,4 +66,4 @@ ThemeData buildTheme() {
   );
 }
 
-const String appTitle = 'Tetik AR';
+const String appTitle = 'Blacksite AR';

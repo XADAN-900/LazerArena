@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -17,8 +18,9 @@ import '../weapons.dart';
 import '../widgets/combat_layer.dart';
 import '../widgets/common.dart';
 
-/// Tek kişilik antrenman: odanın içinde süzülen saldırgan dronları vur.
-/// Telefonun jiroskobu sayesinde dronlar gerçek dünyada sabit durur.
+/// Antrenman: gerçek ortamda (kamera + jiroskop) yerde yürüyen düşman askerleri vur.
+/// Askerler insan algılamasıyla değil, odadaki boş zemin noktalarına yerleştirilir;
+/// telefonu çevirdikçe dünyada sabit kalırlar.
 class TrainingScreen extends StatefulWidget {
   const TrainingScreen({super.key});
 
@@ -36,52 +38,135 @@ double _wrap(double a) {
   return a;
 }
 
-class _Drone {
-  double baseYaw;
-  double basePitch;
-  double dist;
-  double targetDist;
-  final double phase;
-  final double strafeAmp;
-  final double strafeFreq;
-  double hp = 40;
-  double attackIn;
-  double charge = -1; // <0: şarj yok, 0..1 şarj ilerlemesi
+// ------------------------------------------------------------------ sprite'lar
+
+class _FrameMeta {
+  _FrameMeta(this.muzzle, this.head, this.feet);
+  final Offset muzzle;
+  final Offset head;
+  final Offset feet;
+}
+
+class _Sprites {
+  static bool ready = false;
+  static bool loading = false;
+  static double cellW = 256;
+  static double cellH = 384;
+  static final Map<String, List<ui.Image>> images = {};
+  static final Map<String, List<_FrameMeta>> meta = {};
+
+  static Future<void> load() async {
+    if (ready || loading) return;
+    loading = true;
+    try {
+      final raw = await rootBundle.loadString('assets/soldier/soldier_meta.json');
+      final j = jsonDecode(raw) as Map<String, dynamic>;
+      final cell = (j['cell'] as List).cast<num>();
+      cellW = cell[0].toDouble();
+      cellH = cell[1].toDouble();
+      final anims = j['anims'] as Map<String, dynamic>;
+      for (final key in anims.keys) {
+        final list = (anims[key] as List).cast<Map<String, dynamic>>();
+        final ms = <_FrameMeta>[];
+        final ims = <ui.Image>[];
+        for (var i = 0; i < list.length; i++) {
+          Offset o(String k) {
+            final v = (list[i][k] as List).cast<num>();
+            return Offset(v[0].toDouble(), v[1].toDouble());
+          }
+
+          ms.add(_FrameMeta(o('muzzle'), o('head'), o('feet')));
+          final name = '$key${'_'}${i.toString().padLeft(2, '0')}';
+          final data = await rootBundle.load('assets/soldier/$name.png');
+          final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
+          ims.add((await codec.getNextFrame()).image);
+        }
+        meta[key] = ms;
+        images[key] = ims;
+      }
+      ready = true;
+    } catch (e) {
+      debugPrint('sprite yükleme hatası: $e');
+    }
+    loading = false;
+  }
+
+  /// Bakış açısına en yakın hazır sprite yönü (0,45,90,135,180) ve ayna gerekip gerekmediği.
+  static (int, bool) pickYaw(double a, List<int> avail) {
+    final deg = a.abs() * 180 / math.pi;
+    var best = avail.first;
+    for (final y in avail) {
+      if ((y - deg).abs() < (best - deg).abs()) best = y;
+    }
+    return (best, a < 0 && best != 0 && best != 180);
+  }
+}
+
+// ------------------------------------------------------------------ dünya
+
+const double _kCamH = 1.45; // telefon yüksekliği (m)
+const double _kSoldierH = 1.8; // asker boyu (m)
+
+class _Soldier {
+  _Soldier({
+    required this.x,
+    required this.z,
+    required this.tx,
+    required this.tz,
+    required this.shootIn,
+    required this.speed,
+  }) {
+    heading = math.atan2(tx - x, tz - z);
+  }
+
+  double x; // sağ (m)
+  double z; // ileri (m)
+  double tx;
+  double tz;
+  double heading = 0; // yürüme/bakış yönü: (sin, cos) = (sağ, ileri)
+  final double speed;
+  double hp = 50;
+  bool dead = false;
+  bool standing = false;
+  double stateT = 0;
+  double standFor = 3;
+  double walkPh = 0;
+  double shootIn;
+  int burst = 0;
+  double shotTimer = 0;
+  double flash = 0;
   double hitFlash = 0;
+  double deathT = 0;
+  double deathYaw = 0;
+  bool deathMirror = false;
+  int deathSet = 0;
 
-  // Hesaplanan anlık konum
-  double yaw = 0;
-  double pitch = 0;
-
-  _Drone({
-    required this.baseYaw,
-    required this.basePitch,
-    required this.dist,
-    required this.targetDist,
-    required this.phase,
-    required this.strafeAmp,
-    required this.strafeFreq,
-    required this.attackIn,
-  });
+  double get dist => math.sqrt(x * x + z * z);
+  double get bearing => math.atan2(-x, z);
 }
 
 class _Particle {
-  double yaw;
-  double pitch;
+  _Particle(this.x, this.y, this.vx, this.vy, this.life, this.size, this.color);
+  double x; // dünya yaw
+  double y; // dünya pitch
+  double vx;
   double vy;
-  double vp;
   double life;
   final double size;
   final Color color;
-
-  _Particle(this.yaw, this.pitch, this.vy, this.vp, this.life, this.size, this.color);
 }
 
 class _Bolt {
-  final double yaw;
-  final double pitch;
+  _Bolt(this.from);
+  final Offset from; // ekran konumu
   double t = 0;
-  _Bolt(this.yaw, this.pitch);
+}
+
+class _View {
+  _View(this.f, this.h, this.d);
+  final Offset f; // ayak noktası (ekran)
+  final double h; // ekrandaki boy (px)
+  final double d;
 }
 
 class _World {
@@ -89,7 +174,7 @@ class _World {
   double pitch = 0;
   double pxPerRad = 600;
   Size screen = const Size(800, 400);
-  final List<_Drone> drones = [];
+  final List<_Soldier> soldiers = [];
   final List<_Particle> particles = [];
   final List<_Bolt> bolts = [];
   double time = 0;
@@ -99,7 +184,42 @@ class _World {
     return Offset(c.dx + _wrap(yaw - y) * pxPerRad, c.dy - (p - pitch) * pxPerRad);
   }
 
-  double droneSize(_Drone d) => screen.height * 0.42 / d.dist * (pxPerRad / (screen.width / 1.1));
+  _View view(_Soldier s) {
+    final d = math.max(s.dist, 1.2);
+    final feetP = -math.atan2(_kCamH, d);
+    final headP = math.atan2(_kSoldierH - _kCamH, d);
+    final f = project(s.bearing, feetP);
+    final top = project(s.bearing, headP);
+    return _View(f, f.dy - top.dy, d);
+  }
+}
+
+typedef _Pick = ({ui.Image img, bool mirror, _FrameMeta m});
+
+_Pick? _pickFrame(_Soldier s) {
+  if (!_Sprites.ready) return null;
+  final dist = s.dist;
+  final px = s.x / dist, pz = s.z / dist; // oyuncudan askere birim vektör
+  // oyuncunun sağ vektörü
+  final rx = pz, rz = -px;
+  final hx = math.sin(s.heading), hz = math.cos(s.heading);
+  final toward = hx * -px + hz * -pz;
+  final side = hx * rx + hz * rz;
+  final a = math.atan2(side, toward); // 0: kameraya bakıyor, +: ekranın sağına
+  const yaws = [0, 45, 90, 135, 180];
+  if (s.dead) {
+    final (y, m) = _Sprites.pickYaw(s.deathYaw, const [0, 90]);
+    final list = _Sprites.images['death_$y']!;
+    final i = math.min((s.deathT * 12).floor(), list.length - 1);
+    return (img: list[i], mirror: s.deathMirror, m: _Sprites.meta['death_$y']![i]);
+  }
+  final (y, mirror) = _Sprites.pickYaw(a, yaws);
+  if (s.standing) {
+    return (img: _Sprites.images['aim_$y']![0], mirror: mirror, m: _Sprites.meta['aim_$y']![0]);
+  }
+  final list = _Sprites.images['walk_$y']!;
+  final i = ((s.walkPh % 1.0) * list.length).floor() % list.length;
+  return (img: list[i], mirror: mirror, m: _Sprites.meta['walk_$y']![i]);
 }
 
 class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProviderStateMixin {
@@ -124,11 +244,11 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
   late final Ticker _ticker;
   Duration _lastTick = Duration.zero;
 
-  ui.Image? _droneImg;
   int _weaponIndex = GameSettings.I.weaponIndex.clamp(0, weapons.length - 1).toInt();
   double _zoomMul = 1;
 
   double _hp = 100;
+  double _armor = 100;
   int _score = 0;
   int _wave = 0;
   int _kills = 0;
@@ -136,6 +256,7 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
   int _hits = 0;
   bool _over = false;
   bool _spawning = true;
+  bool _loaded = false;
   int _gen = 0;
   bool _newBest = false;
   String? _banner;
@@ -148,13 +269,13 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
     super.initState();
     WakelockPlus.enable().catchError((Object _) {});
     _ticker = createTicker(_tick)..start();
-    _loadImage();
     _initCamera();
     _initSensors();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _nextWave();
+    _Sprites.load().then((_) {
+      if (!mounted) return;
+      setState(() => _loaded = true);
+      _nextWave();
     });
-    Sfx.I.startLoop('drone_hum', volume: 0.22);
     Future.delayed(const Duration(milliseconds: 1500), () {
       if (mounted && !_haveGyro) {
         setState(() => _manual = true);
@@ -170,22 +291,12 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
     _accSub?.cancel();
     _gyroSub?.cancel();
     _bannerTimer?.cancel();
-    Sfx.I.stopLoop();
     final cam = _cam;
     _cam = null;
     cam?.dispose();
     _locked.dispose();
     _frame.dispose();
     super.dispose();
-  }
-
-  Future<void> _loadImage() async {
-    try {
-      final data = await rootBundle.load('assets/images/drone.png');
-      final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
-      final frame = await codec.getNextFrame();
-      if (mounted) setState(() => _droneImg = frame.image);
-    } catch (_) {}
   }
 
   Future<void> _initCamera() async {
@@ -253,7 +364,7 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
     } catch (_) {}
   }
 
-  // ------------------------------------------------------------ game loop
+  // ------------------------------------------------------------ oyun döngüsü
 
   void _tick(Duration elapsed) {
     final dt = ((elapsed - _lastTick).inMicroseconds / 1e6).clamp(0.0, 0.05).toDouble();
@@ -263,80 +374,137 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
     w.time += dt;
     w.pxPerRad = w.screen.width / 1.1 * _zoomMul;
 
-    if (!_over) {
-      for (final d in w.drones) {
-        d.dist += (d.targetDist - d.dist) * dt * 0.25;
-        d.yaw = d.baseYaw + math.sin(w.time * d.strafeFreq + d.phase) * d.strafeAmp;
-        d.pitch = d.basePitch + math.cos(w.time * d.strafeFreq * 1.7 + d.phase) * 0.04;
-        if (d.hitFlash > 0) d.hitFlash = math.max(0.0, d.hitFlash - dt * 4);
-        if (d.charge < 0) {
-          d.attackIn -= dt;
-          if (d.attackIn <= 0) d.charge = 0;
-        } else {
-          final chargeTime = math.max(1.1, 2.5 - _wave * 0.12);
-          d.charge += dt / chargeTime;
-          if (d.charge >= 1) {
-            d.charge = -1;
-            d.attackIn = 2.5 + _rng.nextDouble() * math.max(1.0, 4.5 - _wave * 0.25);
-            _droneFire(d);
-          }
-        }
-      }
+    for (final s in w.soldiers) {
+      _updateSoldier(s, dt);
     }
+    w.soldiers.removeWhere((s) => s.dead && s.deathT > 3.2);
 
     for (final p in w.particles) {
-      p.yaw += p.vy * dt;
-      p.pitch += p.vp * dt;
-      p.vp -= 0.25 * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy -= 0.25 * dt;
       p.life -= dt;
     }
     w.particles.removeWhere((p) => p.life <= 0);
     for (final b in w.bolts) {
-      b.t += dt * 4;
+      b.t += dt * 5;
     }
     w.bolts.removeWhere((b) => b.t >= 1);
 
     // Nişangah kilidi
-    final c = w.screen.center(Offset.zero);
     var lock = false;
-    for (final d in w.drones) {
-      final p = w.project(d.yaw, d.pitch);
-      if ((p - c).distance < w.droneSize(d) * 0.3) {
+    final c = w.screen.center(Offset.zero);
+    for (final s in w.soldiers) {
+      if (!s.dead && _hitTest(s, c) != HitKind.miss) {
         lock = true;
         break;
       }
     }
     if (_locked.value != lock) _locked.value = lock;
 
-    if (!_over && !_spawning && w.drones.isEmpty) _waveCleared();
+    if (!_over && !_spawning && _loaded && w.soldiers.where((s) => !s.dead).isEmpty) _waveCleared();
     _frame.value++;
   }
 
+  void _updateSoldier(_Soldier s, double dt) {
+    if (s.hitFlash > 0) s.hitFlash = math.max(0.0, s.hitFlash - dt * 5);
+    if (s.flash > 0) s.flash -= dt;
+    if (s.dead) {
+      s.deathT += dt;
+      return;
+    }
+    if (_over) return;
+    s.stateT += dt;
+    if (!s.standing) {
+      final dx = s.tx - s.x, dz = s.tz - s.z;
+      final d = math.sqrt(dx * dx + dz * dz);
+      if (d < 0.15) {
+        s.standing = true;
+        s.stateT = 0;
+        s.standFor = 2.5 + _rng.nextDouble() * 3.5;
+        s.shootIn = 0.4 + _rng.nextDouble() * 1.2;
+        return;
+      }
+      final step = math.min(d, s.speed * dt);
+      s.x += dx / d * step;
+      s.z += dz / d * step;
+      final want = math.atan2(dx, dz);
+      s.heading = _wrap(s.heading + _wrap(want - s.heading) * math.min(1.0, dt * 8));
+      s.walkPh += dt * s.speed / 1.25;
+      return;
+    }
+    // Durup oyuncuya nişan al
+    final want = math.atan2(-s.x, -s.z);
+    s.heading = _wrap(s.heading + _wrap(want - s.heading) * math.min(1.0, dt * 8));
+    if (s.burst > 0) {
+      s.shotTimer -= dt;
+      if (s.shotTimer <= 0) {
+        _soldierFire(s);
+        s.burst--;
+        s.shotTimer = 0.14;
+        if (s.burst == 0) s.shootIn = math.max(0.8, 2.6 - _wave * 0.12) + _rng.nextDouble() * 1.8;
+      }
+    } else {
+      s.shootIn -= dt;
+      if (s.shootIn <= 0) {
+        s.burst = 2 + _rng.nextInt(3);
+        s.shotTimer = 0;
+      } else if (s.stateT > s.standFor) {
+        _newTarget(s);
+      }
+    }
+  }
+
+  void _newTarget(_Soldier s) {
+    // Mevcut konumun etrafında yeni bir boş zemin noktası
+    final a = _rng.nextDouble() * math.pi * 2;
+    final r = 1.5 + _rng.nextDouble() * 3.0;
+    var nx = s.x + math.cos(a) * r;
+    var nz = s.z + math.sin(a) * r;
+    final d = math.sqrt(nx * nx + nz * nz);
+    // 3..9 m arasında tut
+    final dd = d.clamp(3.0, 9.0).toDouble();
+    nx = nx / d * dd;
+    nz = nz / d * dd;
+    s.tx = nx;
+    s.tz = nz;
+    s.standing = false;
+    s.stateT = 0;
+  }
+
   void _nextWave() {
+    if (!_loaded) return;
     _spawning = false;
     _wave++;
-    final count = math.min(2 + _wave, 9);
+    final count = math.min(2 + _wave, 8);
     for (var i = 0; i < count; i++) {
-      final dist = 2.6 + _rng.nextDouble() * 1.2;
-      _w.drones.add(_Drone(
-        baseYaw: _wrap(_w.yaw + (_rng.nextDouble() * 2 - 1) * (i == 0 ? 0.3 : 1.7)),
-        basePitch: -0.08 + _rng.nextDouble() * 0.38,
-        dist: dist,
-        targetDist: 1.25 + _rng.nextDouble() * 0.9,
-        phase: _rng.nextDouble() * 6.28,
-        strafeAmp: 0.05 + _rng.nextDouble() * (0.10 + _wave * 0.015),
-        strafeFreq: 0.5 + _rng.nextDouble() * (0.6 + _wave * 0.08),
-        attackIn: 2.0 + _rng.nextDouble() * 4.0 + i * 0.6,
+      final bearing = _wrap(_w.yaw + (_rng.nextDouble() * 2 - 1) * (i == 0 ? 0.35 : 1.8));
+      final far = 9.0 + _rng.nextDouble() * 3.0;
+      final near = 3.5 + _rng.nextDouble() * 3.5;
+      // bearing: sol pozitif; kartezyen (sağ, ileri)
+      final sx = -math.sin(bearing) * far, sz = math.cos(bearing) * far;
+      final tb = bearing + (_rng.nextDouble() - 0.5) * 0.6;
+      final tx = -math.sin(tb) * near, tz = math.cos(tb) * near;
+      _w.soldiers.add(_Soldier(
+        x: sx,
+        z: sz,
+        tx: tx,
+        tz: tz,
+        shootIn: 1.0 + _rng.nextDouble() * 2.0,
+        speed: 1.0 + _rng.nextDouble() * 0.5 + _wave * 0.03,
       ));
     }
-    _showBanner('DALGA $_wave  ·  $count DRON');
+    _showBanner('DALGA $_wave  ·  $count DÜŞMAN');
     Sfx.I.play('go', volume: 0.7);
   }
 
   void _waveCleared() {
     _spawning = true;
-    setState(() => _hp = math.min(100.0, _hp + 25));
-    _showBanner('DALGA TEMİZLENDİ!  +25 CAN');
+    setState(() {
+      _hp = math.min(100.0, _hp + 25);
+      _armor = math.min(100.0, _armor + 25);
+    });
+    _showBanner('BÖLGE TEMİZ!  +25 CAN  +25 ZIRH');
     Sfx.I.play('respawn');
     final gen = _gen;
     Future.delayed(const Duration(milliseconds: 2500), () {
@@ -345,13 +513,35 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
     });
   }
 
-  void _droneFire(_Drone d) {
-    _w.bolts.add(_Bolt(d.yaw, d.pitch));
-    Sfx.I.play('drone_shot');
-    final dmg = math.min(8 + _wave * 1.5, 22).toDouble();
-    Future.delayed(const Duration(milliseconds: 160), () {
+  void _soldierFire(_Soldier s) {
+    final v = _w.view(s);
+    final pk = _pickFrame(s);
+    s.flash = 0.09;
+    if (pk != null) {
+      final cellH = v.h / _kSoldierH * 2.35;
+      final cellW = cellH * _Sprites.cellW / _Sprites.cellH;
+      final mx = pk.mirror ? 1 - pk.m.muzzle.dx : pk.m.muzzle.dx;
+      final fx = pk.mirror ? 1 - pk.m.feet.dx : pk.m.feet.dx;
+      _w.bolts.add(_Bolt(Offset(v.f.dx + (mx - fx) * cellW, v.f.dy - (pk.m.feet.dy - pk.m.muzzle.dy) * cellH)));
+    } else {
+      _w.bolts.add(_Bolt(v.f - Offset(0, v.h * 0.7)));
+    }
+    final dist = s.dist;
+    Sfx.I.play('shot_rifle', volume: (0.55 - dist * 0.04).clamp(0.12, 0.5).toDouble());
+    final chance = (0.7 - dist * 0.045 - (_zoomMul > 1 ? 0.05 : 0)).clamp(0.2, 0.7).toDouble();
+    if (_rng.nextDouble() > chance) return;
+    final dmg = math.min(5 + _wave * 0.9, 13).toDouble();
+    Future.delayed(const Duration(milliseconds: 120), () {
       if (!mounted || _over) return;
-      setState(() => _hp = math.max(0.0, _hp - dmg));
+      setState(() {
+        var d = dmg;
+        if (_armor > 0) {
+          final a = math.min(_armor, d * 0.6);
+          _armor -= a;
+          d -= a;
+        }
+        _hp = math.max(0.0, _hp - d);
+      });
       _combat.currentState?.flashDamage();
       Sfx.I.play('damage');
       Haptics.heavy();
@@ -368,7 +558,6 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
       s.save();
     }
     setState(() => _over = true);
-    Sfx.I.stopLoop();
     Sfx.I.play('death');
     _setZoom(false);
   }
@@ -376,10 +565,11 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
   void _restart() {
     _gen++;
     setState(() {
-      _w.drones.clear();
+      _w.soldiers.clear();
       _w.particles.clear();
       _w.bolts.clear();
       _hp = 100;
+      _armor = 100;
       _score = 0;
       _wave = 0;
       _kills = 0;
@@ -390,64 +580,85 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
       _newBest = false;
     });
     _combat.currentState?.refill();
-    Sfx.I.startLoop('drone_hum', volume: 0.22);
     _nextWave();
+  }
+
+  /// Ekran merkezindeki nişangahın askere göre isabeti.
+  HitKind _hitTest(_Soldier s, Offset c) {
+    final v = _w.view(s);
+    final dx = (c.dx - v.f.dx).abs();
+    final up = v.f.dy - c.dy; // ayaktan yukarı
+    if (up < 0 || up > v.h * 1.02) return HitKind.miss;
+    if (up > v.h * 0.80 && dx < v.h * 0.10) return HitKind.head;
+    if (dx < v.h * 0.19) return HitKind.body;
+    return HitKind.miss;
   }
 
   HitKind _onShot() {
     if (_over) return HitKind.miss;
     _shots++;
-    final w = _w;
-    final c = w.screen.center(Offset.zero);
-    _Drone? best;
-    var bestDist = double.infinity;
-    for (final d in w.drones) {
-      final p = w.project(d.yaw, d.pitch);
-      final dist = (p - c).distance;
-      if (dist < w.droneSize(d) * 0.3 && dist < bestDist) {
-        best = d;
-        bestDist = dist;
+    final c = _w.screen.center(Offset.zero);
+    _Soldier? best;
+    var kind = HitKind.miss;
+    var bestD = double.infinity;
+    for (final s in _w.soldiers) {
+      if (s.dead) continue;
+      final k = _hitTest(s, c);
+      if (k != HitKind.miss && s.dist < bestD) {
+        best = s;
+        kind = k;
+        bestD = s.dist;
       }
     }
     if (best == null) return HitKind.miss;
     _hits++;
-    final crit = bestDist < w.droneSize(best) * 0.1;
+    final crit = kind == HitKind.head;
     var dmg = _weapon.damage.toDouble();
     if (crit) dmg *= _weapon.headMultiplier;
     best.hp -= dmg;
     best.hitFlash = 1;
+    _spawnBlood(best);
     if (best.hp <= 0) {
-      _explode(best, crit);
-    } else if (best.charge >= 0) {
-      // Vurulan dron şarjını kaybeder
-      best.charge = math.max(0.0, best.charge - 0.35);
+      _kill(best, crit);
+    } else if (best.standing) {
+      best.shootIn = math.max(best.shootIn, 0.6); // vurulan asker bir an duraksar
     }
-    return crit ? HitKind.head : HitKind.body;
+    return kind;
   }
 
-  void _explode(_Drone d, bool crit) {
-    _w.drones.remove(d);
-    _kills++;
-    final bonus = d.charge >= 0 ? 50 : 0;
-    setState(() => _score += 100 + _wave * 10 + (crit ? 50 : 0) + bonus);
-    Sfx.I.play('explosion');
-    Sfx.I.play('kill', volume: 0.6);
-    Haptics.heavy();
-    const colors = [Color(0xFFFFF3B0), Color(0xFFFF9A3C), Color(0xFFFF3B30), Color(0xFF9AA4B2)];
-    for (var i = 0; i < 34; i++) {
+  void _spawnBlood(_Soldier s) {
+    final d = math.max(s.dist, 1.2);
+    final mid = math.atan2(1.0 - _kCamH, d);
+    for (var i = 0; i < 6; i++) {
       final a = _rng.nextDouble() * math.pi * 2;
-      final sp = (0.05 + _rng.nextDouble() * 0.25) / d.dist;
       _w.particles.add(_Particle(
-        d.yaw,
-        d.pitch,
-        math.cos(a) * sp,
-        math.sin(a) * sp,
-        0.4 + _rng.nextDouble() * 0.7,
-        (4 + _rng.nextDouble() * 10) / d.dist,
-        colors[_rng.nextInt(colors.length)],
+        s.bearing,
+        mid,
+        math.cos(a) * 0.06,
+        math.sin(a) * 0.08,
+        0.25 + _rng.nextDouble() * 0.3,
+        2 + _rng.nextDouble() * 3,
+        const Color(0xFFFFD27A),
       ));
     }
-    if (crit) _showBanner('KRİTİK VURUŞ!');
+  }
+
+  void _kill(_Soldier s, bool crit) {
+    s.dead = true;
+    s.deathT = 0;
+    // Düşme yönü: görünüm açısına göre ön/yan
+    final dist = s.dist;
+    final px = s.x / dist, pz = s.z / dist;
+    final rx = pz, rz = -px;
+    final hx = math.sin(s.heading), hz = math.cos(s.heading);
+    final a = math.atan2(hx * rx + hz * rz, hx * -px + hz * -pz);
+    s.deathYaw = a;
+    s.deathMirror = a < 0 && a.abs() > math.pi / 4;
+    _kills++;
+    setState(() => _score += 100 + _wave * 10 + (crit ? 50 : 0));
+    Sfx.I.play('kill', volume: 0.6);
+    Haptics.heavy();
+    if (crit) _showBanner('KAFADAN VURUŞ!');
   }
 
   void _setZoom(bool z) {
@@ -476,17 +687,23 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
   }
 
   void _recenter() {
-    // Dronları kameranın baktığı yöne doğru çevirir (jiroskop kayması için).
-    if (_w.drones.isEmpty) return;
+    // Askerleri kameranın baktığı yöne doğru çevirir (jiroskop kayması için).
+    final alive = _w.soldiers.where((s) => !s.dead).toList();
+    if (alive.isEmpty) return;
     double sx = 0, sy = 0;
-    for (final d in _w.drones) {
-      sx += math.cos(d.baseYaw);
-      sy += math.sin(d.baseYaw);
+    for (final s in alive) {
+      sx += math.cos(s.bearing);
+      sy += math.sin(s.bearing);
     }
     final mean = math.atan2(sy, sx);
     final shift = _wrap(_w.yaw - mean);
-    for (final d in _w.drones) {
-      d.baseYaw = _wrap(d.baseYaw + shift);
+    final cs = math.cos(shift), sn = math.sin(shift);
+    (double, double) rot(double x, double z) => (x * cs - z * sn, z * cs + x * sn);
+    for (final s in _w.soldiers) {
+      (s.x, s.z) = rot(s.x, s.z);
+      (s.tx, s.tz) = rot(s.tx, s.tz);
+      final (hx, hz) = rot(math.sin(s.heading), math.cos(s.heading));
+      s.heading = math.atan2(hx, hz);
     }
     Sfx.I.play('ui');
   }
@@ -512,7 +729,7 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
                 },
               ),
             IgnorePointer(
-              child: CustomPaint(painter: _WorldPainter(_w, _frame, _droneImg)),
+              child: CustomPaint(painter: _WorldPainter(_w, _frame)),
             ),
             CombatLayer(
               key: _combat,
@@ -524,6 +741,8 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
               onSwitchWeapon: _switchWeapon,
             ),
             _topBar(),
+            if (!_loaded)
+              Center(child: IgnorePointer(child: Text('SAHA HAZIRLANIYOR...', style: hud(18, color: AppColors.yellow)))),
             if (_banner != null)
               Positioned(
                 top: _w.screen.height * 0.2,
@@ -539,6 +758,7 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
   }
 
   Widget _topBar() {
+    final left = _w.soldiers.where((s) => !s.dead).length;
     return Positioned(
       top: 8,
       left: 10,
@@ -560,13 +780,28 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
             ),
           ),
           const SizedBox(width: 10),
-          IgnorePointer(child: HealthBar(value: _hp, width: 180, label: 'ANTRENMAN')),
+          IgnorePointer(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                HealthBar(value: _hp, width: 180, label: 'CAN'),
+                const SizedBox(height: 4),
+                Row(children: [
+                  const Icon(Icons.shield, color: Color(0xFF4FC3F7), size: 14),
+                  const SizedBox(width: 4),
+                  Text('${_armor.round()}', style: hud(13, color: const Color(0xFF4FC3F7))),
+                  const SizedBox(width: 12),
+                  Text('\$ $_score', style: hud(13, color: AppColors.yellow)),
+                ]),
+              ],
+            ),
+          ),
           Expanded(
             child: IgnorePointer(
               child: Column(
                 children: [
-                  Text('SKOR $_score', style: hud(22)),
-                  Text('DALGA $_wave  ·  KALAN ${_w.drones.length}', style: hud(12, color: AppColors.dim)),
+                  Text('DALGA $_wave', style: hud(20)),
+                  Text('KALAN $left  ·  ÖLDÜRME $_kills', style: hud(12, color: AppColors.dim)),
                 ],
               ),
             ),
@@ -612,12 +847,12 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('DÜŞÜRÜLDÜN', style: hud(34, color: AppColors.red)),
+              Text('VURULDUN', style: hud(34, color: AppColors.red)),
               if (_newBest) Text('YENİ REKOR!', style: hud(16, color: AppColors.yellow)),
               const SizedBox(height: 10),
               Text('Skor: $_score', style: hud(22)),
               const SizedBox(height: 4),
-              Text('Dalga: $_wave   ·   Dron: $_kills   ·   İsabet: %$acc', style: hud(13, color: AppColors.dim)),
+              Text('Dalga: $_wave   ·   Öldürme: $_kills   ·   İsabet: %$acc', style: hud(13, color: AppColors.dim)),
               Text('En iyi: ${GameSettings.I.bestTraining}', style: hud(13, color: AppColors.yellow)),
               const SizedBox(height: 16),
               Row(
@@ -642,11 +877,10 @@ class _TrainingScreenState extends State<TrainingScreen> with SingleTickerProvid
 }
 
 class _WorldPainter extends CustomPainter {
-  _WorldPainter(this.w, this.frame, this.droneImg) : super(repaint: frame);
+  _WorldPainter(this.w, this.frame) : super(repaint: frame);
 
   final _World w;
   final ValueListenable<int> frame;
-  final ui.Image? droneImg;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -654,71 +888,80 @@ class _WorldPainter extends CustomPainter {
     final c = size.center(Offset.zero);
 
     // Uzaktakiler önce çizilsin
-    final drones = List<_Drone>.from(w.drones)..sort((a, b) => b.dist.compareTo(a.dist));
-    for (final d in drones) {
-      final p = w.project(d.yaw, d.pitch);
-      final s = w.droneSize(d);
-      final rect = Rect.fromCenter(center: p, width: s, height: s);
-      if (!rect.inflate(40).overlaps(screenRect)) {
-        _offscreenArrow(canvas, size, c, p, d.charge >= 0);
+    final list = List<_Soldier>.from(w.soldiers)..sort((a, b) => b.dist.compareTo(a.dist));
+    for (final s in list) {
+      final v = w.view(s);
+      final cellH = v.h / _kSoldierH * 2.35;
+      final cellW = cellH * _Sprites.cellW / _Sprites.cellH;
+      final bounds = Rect.fromLTWH(v.f.dx - cellW / 2, v.f.dy - cellH, cellW, cellH);
+      if (!bounds.inflate(40).overlaps(screenRect)) {
+        if (!s.dead) _offscreenArrow(canvas, size, c, v.f - Offset(0, v.h / 2), s.standing);
         continue;
       }
-      // Yerde gölge hissi
+      final alpha = s.dead ? (1 - ((s.deathT - 2.4) / 0.8).clamp(0.0, 1.0)).toDouble() : 1.0;
+      // Yer gölgesi
       canvas.drawOval(
-        Rect.fromCenter(center: p + Offset(0, s * 0.55), width: s * 0.6, height: s * 0.08),
+        Rect.fromCenter(center: v.f, width: v.h * 0.55, height: v.h * 0.07),
         Paint()
-          ..color = Colors.black.withOpacity(0.25)
+          ..color = Colors.black.withOpacity(0.35 * alpha)
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
       );
-      // Şarj halkası (saldırı uyarısı)
-      if (d.charge >= 0) {
-        final glow = Paint()
-          ..shader = RadialGradient(colors: [
-            AppColors.red.withOpacity(0.15 + 0.45 * d.charge),
-            Colors.transparent,
-          ]).createShader(Rect.fromCircle(center: p, radius: s * 0.7));
-        canvas.drawCircle(p, s * 0.7, glow);
-        canvas.drawArc(
-          Rect.fromCircle(center: p, radius: s * 0.42),
-          -math.pi / 2,
-          2 * math.pi * d.charge,
-          false,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 4
-            ..strokeCap = StrokeCap.round
-            ..color = AppColors.red,
-        );
+      final pk = _pickFrame(s);
+      if (pk == null) continue;
+      final img = pk.img;
+      final feetY = pk.m.feet.dy;
+      final feetX = pk.mirror ? 1 - pk.m.feet.dx : pk.m.feet.dx;
+      final dst = Rect.fromLTWH(v.f.dx - feetX * cellW, v.f.dy - feetY * cellH, cellW, cellH);
+      final paint = Paint()..filterQuality = FilterQuality.medium;
+      if (s.hitFlash > 0) {
+        paint.colorFilter = ColorFilter.mode(Colors.white.withOpacity(0.55 * s.hitFlash), BlendMode.srcATop);
       }
-      final img = droneImg;
-      if (img != null) {
-        final paint = Paint()..filterQuality = FilterQuality.medium;
-        if (d.hitFlash > 0) {
-          paint.colorFilter = ColorFilter.mode(Colors.white.withOpacity(0.6 * d.hitFlash), BlendMode.srcATop);
-        }
-        canvas.drawImageRect(
-          img,
-          Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
-          rect,
-          paint,
+      if (alpha < 1) paint.color = Colors.white.withOpacity(alpha);
+      canvas.save();
+      if (pk.mirror) {
+        canvas.translate(v.f.dx, 0);
+        canvas.scale(-1, 1);
+        canvas.translate(-v.f.dx, 0);
+      }
+      final src = Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble());
+      // Aynalamada ayak x konumu simetriktir: dst'yi ayna öncesi konumuna göre hesapla
+      final dstDraw = pk.mirror
+          ? Rect.fromLTWH(v.f.dx - (1 - feetX) * cellW, dst.top, cellW, cellH)
+          : dst;
+      canvas.drawImageRect(img, src, dstDraw, paint);
+      canvas.restore();
+
+      if (s.dead) continue;
+
+      // Namlu alevi
+      if (s.flash > 0 && s.standing) {
+        final mx = pk.mirror ? 1 - pk.m.muzzle.dx : pk.m.muzzle.dx;
+        final mp = Offset(dst.left + mx * cellW, dst.top + pk.m.muzzle.dy * cellH);
+        final r = v.h * 0.09;
+        canvas.drawCircle(
+          mp,
+          r,
+          Paint()
+            ..shader = RadialGradient(colors: [
+              Colors.white.withOpacity(0.95),
+              const Color(0xFFFFC04D).withOpacity(0.8),
+              Colors.transparent,
+            ]).createShader(Rect.fromCircle(center: mp, radius: r)),
         );
-      } else {
-        canvas.drawCircle(p, s * 0.2, Paint()..color = Colors.grey);
-        canvas.drawCircle(p, s * 0.08, Paint()..color = AppColors.red);
       }
       // Can çubuğu
-      final hpw = s * 0.5;
-      final top = p.dy + s * 0.36;
-      canvas.drawRect(Rect.fromLTWH(p.dx - hpw / 2, top, hpw, 4), Paint()..color = Colors.black54);
+      final hpw = v.h * 0.3;
+      final top = v.f.dy - v.h - 8;
+      canvas.drawRect(Rect.fromLTWH(v.f.dx - hpw / 2, top, hpw, 3), Paint()..color = Colors.black54);
       canvas.drawRect(
-        Rect.fromLTWH(p.dx - hpw / 2, top, hpw * (d.hp / 40).clamp(0.0, 1.0).toDouble(), 4),
+        Rect.fromLTWH(v.f.dx - hpw / 2, top, hpw * (s.hp / 50).clamp(0.0, 1.0).toDouble(), 3),
         Paint()..color = AppColors.red,
       );
     }
 
-    // Patlama parçacıkları
+    // Parçacıklar
     for (final pt in w.particles) {
-      final p = w.project(pt.yaw, pt.pitch);
+      final p = w.project(pt.x, pt.y);
       final a = pt.life.clamp(0.0, 1.0).toDouble();
       canvas.drawCircle(
         p,
@@ -729,22 +972,20 @@ class _WorldPainter extends CustomPainter {
       );
     }
 
-    // Dronların ateşi (oyuncuya doğru)
+    // Düşman mermi izleri (oyuncuya doğru)
     for (final b in w.bolts) {
-      final from = w.project(b.yaw, b.pitch);
-      final to = Offset(c.dx + (from.dx - c.dx) * 0.15, size.height + 20);
-      final head = Offset.lerp(from, to, b.t)!;
-      final tail = Offset.lerp(from, to, math.max(0.0, b.t - 0.25))!;
+      final to = Offset(c.dx + (b.from.dx - c.dx) * 0.2, size.height + 20);
+      final head = Offset.lerp(b.from, to, b.t)!;
+      final tail = Offset.lerp(b.from, to, math.max(0.0, b.t - 0.2))!;
       for (final layer in [
-        [12.0, 0.2],
-        [5.0, 0.6],
-        [2.0, 1.0],
+        [6.0, 0.25],
+        [2.5, 1.0],
       ]) {
         canvas.drawLine(
           tail,
           head,
           Paint()
-            ..color = (layer[1] == 1.0 ? Colors.white : AppColors.red).withOpacity(layer[1])
+            ..color = (layer[1] == 1.0 ? const Color(0xFFFFE9A8) : const Color(0xFFFF9A3C)).withOpacity(layer[1])
             ..strokeWidth = layer[0]
             ..strokeCap = StrokeCap.round,
         );
@@ -780,5 +1021,5 @@ class _WorldPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _WorldPainter old) => old.droneImg != droneImg;
+  bool shouldRepaint(covariant _WorldPainter old) => true;
 }

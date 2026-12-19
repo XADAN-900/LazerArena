@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart';
 
 const int kTcpPort = 47800;
 const int kUdpPort = 47801;
-const String kProto = 'tetik1';
+const String kProto = 'blacksite1';
 
 int _int(dynamic v, [int fallback = 0]) {
   if (v is num) return v.toInt();

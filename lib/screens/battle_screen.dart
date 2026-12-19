@@ -161,7 +161,7 @@ class _BattleScreenState extends State<BattleScreen> with WidgetsBindingObserver
     } on CameraException catch (e) {
       if (!mounted) return;
       setState(() => _camError = e.code == 'CameraAccessDenied'
-          ? 'Kamera izni verilmedi. Ayarlar > Uygulamalar > Tetik AR > İzinler bölümünden kamerayı aç.'
+          ? 'Kamera izni verilmedi. Ayarlar > Uygulamalar > Blacksite AR > İzinler bölümünden kamerayı aç.'
           : 'Kamera açılamadı: ${e.description ?? e.code}');
     } catch (e) {
       if (!mounted) return;

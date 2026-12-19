@@ -1,5 +1,5 @@
-name: tetik_ar
-description: "Tetik AR - telefon kamerasiyla gercek dunyada atis savasi."
+name: blacksite_ar
+description: "Blacksite AR - telefon kamerasiyla gercek dunyada atis savasi."
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -21,3 +21,4 @@ flutter:
   assets:
     - assets/images/
     - assets/sfx/
+    - assets/soldier/

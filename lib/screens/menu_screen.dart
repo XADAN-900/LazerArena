@@ -102,7 +102,7 @@ class _MenuScreenState extends State<MenuScreen> {
                           const SizedBox(height: 8),
                           NeonButton(
                             label: 'ANTRENMAN',
-                            subtitle: 'Tek kişilik: odadaki dronları vur',
+                            subtitle: 'Tek kişilik: yürüyen düşman askerleri vur',
                             icon: Icons.track_changes,
                             big: true,
                             color: AppColors.green,
