@@ -122,18 +122,21 @@ const clock = new THREE.Clock();
 const look = { yaw: 0, pitch: 0, dyaw: 0 };
 let haveOri = false, ori = { a: 0, b: 90, g: 0 }, aOff = null;
 const zee = new THREE.Vector3(0, 0, 1), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5));
-const eul = new THREE.Euler();
+const eul = new THREE.Euler(), qt = new THREE.Quaternion(); let qInit = false;
 function onOri(e) { if (e.alpha == null) return; haveOri = true; ori = { a: e.alpha, b: e.beta, g: e.gamma }; }
-addEventListener('deviceorientationabsolute', onOri);
-addEventListener('deviceorientation', (e) => { if (!('ondeviceorientationabsolute' in window)) onOri(e); });
+addEventListener('deviceorientation', onOri);
 function screenAngle() { return (screen.orientation && screen.orientation.angle) || (window.orientation || 0); }
 function applyOrientation() {
   if (!haveOri) { eul.set(look.pitch, look.yaw, 0, 'YXZ'); camera.quaternion.setFromEuler(eul); return; }
   if (aOff === null) aOff = ori.a;
   const a = THREE.MathUtils.degToRad(ori.a - aOff + look.dyaw * 57.2958);
   const b = THREE.MathUtils.degToRad(ori.b), g = THREE.MathUtils.degToRad(ori.g), o = THREE.MathUtils.degToRad(screenAngle());
-  eul.set(b, a, -g, 'YXZ'); camera.quaternion.setFromEuler(eul);
-  camera.quaternion.multiply(q1); camera.quaternion.multiply(q0.setFromAxisAngle(zee, -o));
+  eul.set(b, a, -g, 'YXZ'); qt.setFromEuler(eul);
+  qt.multiply(q1); qt.multiply(q0.setFromAxisAngle(zee, -o));
+  if (!qInit) { camera.quaternion.copy(qt); qInit = true; return; }
+  const ang = camera.quaternion.angleTo(qt);
+  if (ang < 0.004) return; // sensör titremesini yoksay
+  camera.quaternion.slerp(qt, clamp(0.22 + ang * 5, 0.22, 1));
 }
 async function startCamera() {
   const v = $('cam');
@@ -386,8 +389,7 @@ function shoot() {
   if (S.over || S.reloading || S.stun > 0.6) return;
   const now = performance.now() / 1000; const w = WEAPONS[S.wi];
   if (now < S.nextShot) return;
-  if (S.ammo[S.wi] <= 0) { play('empty', 0.8); S.nextShot = now + 0.25; reload(); return; }
-  S.nextShot = now + w.rate; S.ammo[S.wi]--; S.shots++;
+    S.nextShot = now + w.rate; S.shots++;
   play(w.sfx, 1.0, rnd(0.97, 1.03));
   recoilT = 1; kick = rnd(-1, 1); flashT = 0.06; camLight.intensity = 6; S.shake = Math.max(S.shake, 0.08 * w.recoil); toFlutter('haptic');
   hud();
@@ -398,7 +400,6 @@ function shoot() {
   const end = hit ? camera.position.clone().addScaledVector(_dir, hit.t) : camera.position.clone().addScaledVector(_dir, 40);
   addTracer(from, end, 0.08);
   casing(new THREE.Vector3(0.14, -0.12, -0.42).applyMatrix4(camera.matrixWorld), 1);
-  if (S.ammo[S.wi] <= 0) setTimeout(() => { if (!S.reloading) reload(); }, 300);
   if (!hit) return;
   S.hits++; const s = hit.s; const head = hit.kind === 'head';
   s.hp -= w.dmg * (head ? w.head : 1); s.hitFlash = 1; s.flinch = 1; s.shootIn = Math.max(s.shootIn, 0.4); s.flinchAxis.set(rnd(-1, 1), rnd(-0.5, 0.5), rnd(-1, 1)).normalize();
@@ -411,7 +412,7 @@ function killSoldier(s, head) {
   if (s.dead) return;
   s.dead = true; s.deadT = 0; S.kills++; s.deathKind = 0;
   const reward = s.T.reward;
-  S.score += 100 + S.wave * 10 + (head ? 50 : 0); S.money += reward + (head ? 80 : 0);
+  S.score += 100 + S.wave * 10 + (head ? 50 : 0); 
   play('kill', 0.7); toFlutter('haptic');
   
   if (head) banner('KRİTİK VURUŞ! (KAMERA)'); hud();
@@ -511,10 +512,9 @@ function damageFlash(bearing) {
 }
 function hud() {
   const w = WEAPONS[S.wi];
-  $('hpb').style.width = S.hp + '%'; $('arb').style.width = S.armor + '%'; $('hpn').textContent = Math.round(S.hp); $('arn').textContent = Math.round(S.armor); $('money').textContent = '$' + S.money;
+  $('hpb').style.width = S.hp + '%'; $('arb').style.width = S.armor + '%'; $('hpn').textContent = Math.round(S.hp); $('arn').textContent = Math.round(S.armor);
   $('waven').textContent = 'DALGA ' + S.wave + '  ·  ' + S.score; $('left').textContent = 'KALAN ' + S.soldiers.filter((s) => !s.dead).length + '  ·  ÖLDÜRME ' + S.kills;
-  $('wname').textContent = w.name; $('mag').textContent = S.reloading ? '...' : S.ammo[S.wi]; $('res').textContent = '/ ' + w.mag;
-  for (const k of Object.keys(POWERS)) { const el = $('p_' + k); const cd = S.cd[k]; el.classList.toggle('off', cd > 0 || S.money < POWERS[k].cost); el.querySelector('small').textContent = cd > 0 ? Math.ceil(cd) + 's' : '$' + POWERS[k].cost; }
+  $('wname').textContent = w.name; $('mag').textContent = '∞'; $('res').textContent = '';
 }
 function gameOver() {
   if (S.over) return; S.over = true; play('death');
@@ -551,9 +551,8 @@ function hold(el, down, up) {
 }
 hold($('fire'), () => (S.firing = true), () => (S.firing = false));
 hold($('fire2'), () => (S.firing = true), () => (S.firing = false));
-$('rel').addEventListener('pointerdown', reload); $('sw').addEventListener('pointerdown', switchWeapon);
+$('sw').addEventListener('pointerdown', switchWeapon);
 $('aim').addEventListener('pointerdown', () => setZoom(!S.zoomed));
-for (const k of Object.keys(POWERS)) $('p_' + k).addEventListener('pointerdown', () => usePower(k));
 $('x').addEventListener('pointerdown', () => toFlutter('exit')); $('again').addEventListener('pointerdown', restart); $('menu').addEventListener('pointerdown', () => toFlutter('exit'));
 let drag = null;
 addEventListener('pointerdown', (e) => { if (e.target === canvas || e.target === document.body) drag = { x: e.clientX, y: e.clientY, id: e.pointerId }; });
@@ -577,7 +576,7 @@ function frame() {
     const b = viewmodel.userData.base, w = WEAPONS[S.wi];
     recoilT = Math.max(0, recoilT - dt * 9); const r = recoilT * recoilT;
     const prog = S.reloading ? Math.min(1, (performance.now() - S.reloadT0) / S.reloadDur) : 0; const dip = S.reloading ? Math.sin(prog * Math.PI) : 0;
-    viewmodel.position.set(b.x + Math.sin(t * 1.3) * 0.002 + kick * r * 0.01, b.y + Math.cos(t * 2.1) * 0.002 - dip * 0.24, b.z + r * 0.07 * w.recoil + dip * 0.05);
+    viewmodel.position.set(b.x + kick * r * 0.01, b.y - dip * 0.24, b.z + r * 0.07 * w.recoil + dip * 0.05);
     viewmodel.rotation.set(r * 0.12 * w.recoil + dip * 0.75, kick * r * 0.04, dip * -0.5);
     flashT = Math.max(0, flashT - dt); if (flashSprite) { flashSprite.material.opacity = flashT > 0 ? 1 : 0; flashSprite.material.rotation = Math.random() * 6.28; } camLight.intensity = flashT > 0 ? 6 : 0;
   }
@@ -599,7 +598,7 @@ function frame() {
   if (S.shield > 0) { S.shield -= dt; $('shield').style.display = 'block'; if (S.shield <= 0) { S.shield = 0; $('shield').style.display = 'none'; banner('KALKAN BİTTİ'); } } else $('shield').style.display = 'none';
   if (S.flashWhite > 0) { S.flashWhite = Math.max(0, S.flashWhite - dt * 0.45); $('white').style.opacity = Math.min(1, S.flashWhite * 1.6); S.stun = S.flashWhite; } else { $('white').style.opacity = 0; S.stun = 0; }
   if (!S.over && !S.spawning && models.AK47 && S.wave > 0 && S.soldiers.filter((s) => !s.dead).length === 0) {
-    S.spawning = true; S.hp = Math.min(100, S.hp + 25); S.armor = Math.min(100, S.armor + 25); S.money += 100; banner('BÖLGE TEMİZ!  +25 CAN  +25 ZIRH  +$100'); play('respawn'); hud();
+    S.spawning = true; S.hp = Math.min(100, S.hp + 25); S.armor = Math.min(100, S.armor + 25); banner('BÖLGE TEMİZ!  +25 CAN  +25 ZIRH'); play('respawn'); hud();
     setTimeout(() => { if (!S.over) spawnWave(); }, 2800);
   }
   if (t - lastHudT > 0.1) { lastHudT = t; $('cross').classList.toggle('lock', !S.over && !!currentHit()); hud(); drawRadar(); }
