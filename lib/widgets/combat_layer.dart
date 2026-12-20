@@ -62,6 +62,7 @@ class CombatLayerState extends State<CombatLayer> with TickerProviderStateMixin 
       AnimationController(vsync: this, duration: const Duration(milliseconds: 650));
   late final AnimationController _beam = AnimationController(vsync: this, duration: const Duration(milliseconds: 110));
   late final AnimationController _reload = AnimationController(vsync: this);
+  late final AnimationController _swap = AnimationController(vsync: this, duration: const Duration(milliseconds: 380));
   late final AnimationController _idle = AnimationController(vsync: this, duration: const Duration(seconds: 3))
     ..repeat();
 
@@ -131,6 +132,7 @@ class CombatLayerState extends State<CombatLayer> with TickerProviderStateMixin 
       reloading = false;
       ammo = widget.weapon.mag;
       if (zoomed) _setZoom(false);
+      _swap.forward(from: 0);
     }
     if (!widget.enabled && old.enabled) {
       _triggerUp();
@@ -148,6 +150,7 @@ class CombatLayerState extends State<CombatLayer> with TickerProviderStateMixin 
     _fxTicker.dispose();
     _fxTick.dispose();
     _reload.dispose();
+    _swap.dispose();
     _idle.dispose();
     super.dispose();
   }
@@ -303,14 +306,16 @@ class CombatLayerState extends State<CombatLayer> with TickerProviderStateMixin 
           if (!zoomed)
             IgnorePointer(
               child: AnimatedBuilder(
-                animation: Listenable.merge([_recoil, _idle, _reload]),
+                animation: Listenable.merge([_recoil, _idle, _reload, _swap]),
                 builder: (context, _) {
                   final r = Curves.easeOut.transform(1 - _recoil.value) * (_recoil.isAnimating ? 1 : 0);
                   final sway = math.sin(_idle.value * 2 * math.pi);
-                  final reloadDip = reloading ? math.sin(_reload.value * math.pi) : 0.0;
-                  final dx = r * 26 * w.recoil + sway * 3 + _kickX * r * 6;
-                  final dy = r * 34 * w.recoil + math.cos(_idle.value * 4 * math.pi) * 2 + reloadDip * gun.height * 0.45;
-                  final rot = r * 0.10 * w.recoil + reloadDip * 0.35;
+                  final reloadDip = reloading ? Curves.easeInOut.transform(math.sin(_reload.value * math.pi)) : 0.0;
+                  final shake = reloading ? math.sin(_reload.value * math.pi * 6) * 3 * reloadDip : 0.0;
+                  final up = _swap.isAnimating ? 1 - Curves.easeOutCubic.transform(_swap.value) : 0.0;
+                  final dx = r * 26 * w.recoil + sway * 3 + _kickX * r * 6 + shake + up * gun.width * 0.18;
+                  final dy = r * 34 * w.recoil + math.cos(_idle.value * 4 * math.pi) * 2 + reloadDip * gun.height * 0.45 + up * gun.height * 0.85;
+                  final rot = r * 0.10 * w.recoil + reloadDip * 0.35 - up * 0.45;
                   final flashOn = _beam.isAnimating && _beam.value < 0.55;
                   final flashW = gun.width * (0.5 + 0.12 * _kickX.abs()) * (0.7 + 0.3 * w.recoil);
                   final flashH = flashW / 2;

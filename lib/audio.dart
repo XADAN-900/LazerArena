@@ -1,19 +1,31 @@
 import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'settings.dart';
 
-/// Kısa ses efektleri için basit bir oynatıcı havuzu.
+enum Bus { sfx, ui }
+
+/// Ses sistemi: havuzlu efektler + döngüler (ortam / müzik), ayrı ses seviyeleri
+/// ve uygulama arka plana gidince tamamen susturma.
 class Sfx {
   Sfx._();
   static final Sfx I = Sfx._();
 
+  /// Uygulama ön planda mı? (WebView gibi dış parçalar da dinler.)
+  final ValueNotifier<bool> appActive = ValueNotifier<bool>(true);
+
   static const Map<String, int> _poolSizes = {
     'shot_pistol': 4,
-    'shot_rifle': 6,
+    'shot_ak': 6,
+    'shot_m4': 6,
+    'shot_rifle': 4,
+    'shot_shotgun': 2,
     'shot_sniper': 2,
     'reload_pistol': 1,
     'reload_rifle': 1,
+    'reload_m4': 1,
+    'reload_shotgun': 1,
     'reload_sniper': 1,
     'casing': 4,
     'hit': 4,
@@ -27,11 +39,18 @@ class Sfx {
     'drone_shot': 3,
     'explosion': 3,
     'ui': 2,
+    'reward': 1,
+    'win': 1,
+    'buy': 1,
+    'deny': 1,
   };
+
+  static const Set<String> _uiNames = {'ui', 'beep', 'go', 'respawn', 'reward', 'win', 'buy', 'deny'};
 
   final Map<String, List<AudioPlayer>> _pools = {};
   final Map<String, int> _next = {};
-  AudioPlayer? _loop;
+  final Map<String, AudioPlayer> _loops = {};
+  bool _active = true;
 
   Future<void> init() async {
     for (final entry in _poolSizes.entries) {
@@ -50,37 +69,110 @@ class Sfx {
     }
   }
 
-  void play(String name, {double volume = 1.0}) {
-    if (!GameSettings.I.sound) return;
+  double _vol(String name, double v) {
+    final s = GameSettings.I;
+    final bus = _uiNames.contains(name) ? s.volUi : s.volSfx;
+    return (v * s.volMaster * bus).clamp(0.0, 1.0).toDouble();
+  }
+
+  void play(String name, {double volume = 1.0, double pan = 0}) {
+    if (!GameSettings.I.sound || !_active) return;
     final pool = _pools[name];
     if (pool == null || pool.isEmpty) return;
     final i = _next[name]! % pool.length;
     _next[name] = i + 1;
     final p = pool[i];
+    final v = _vol(name, volume);
+    if (v <= 0.001) return;
     p.stop().then((_) {
-      return p.play(AssetSource('sfx/$name.wav'), volume: volume, mode: PlayerMode.lowLatency);
+      return p.play(AssetSource('sfx/$name.wav'), volume: v, balance: pan.clamp(-1.0, 1.0).toDouble(), mode: PlayerMode.lowLatency);
     }).catchError((_) {});
   }
 
-  Future<void> startLoop(String name, {double volume = 0.4}) async {
-    if (!GameSettings.I.sound) return;
+  // ---------------------------------------------------------- döngüler
+
+  double _loopVol(String name) {
+    final s = GameSettings.I;
+    final bus = name == 'music_loop' ? s.volMusic * 0.7 : s.volAmbient * 0.8;
+    return (s.volMaster * bus).clamp(0.0, 1.0).toDouble();
+  }
+
+  Future<void> startLoop(String name) async {
+    if (!GameSettings.I.sound || _loops.containsKey(name)) return;
+    final p = AudioPlayer();
+    _loops[name] = p;
     try {
-      await stopLoop();
-      final p = AudioPlayer();
-      _loop = p;
       await p.setReleaseMode(ReleaseMode.loop);
-      await p.play(AssetSource('sfx/$name.wav'), volume: volume);
+      await p.setVolume(_loopVol(name));
+      if (_active) await p.play(AssetSource('sfx/$name.wav'), volume: _loopVol(name));
     } catch (_) {}
   }
 
-  Future<void> stopLoop() async {
-    final p = _loop;
-    _loop = null;
+  Future<void> stopLoop(String name) async {
+    final p = _loops.remove(name);
     if (p == null) return;
     try {
       await p.stop();
       await p.dispose();
     } catch (_) {}
+  }
+
+  Future<void> stopAllLoops() async {
+    for (final n in _loops.keys.toList()) {
+      await stopLoop(n);
+    }
+  }
+
+  /// Ses ayarları değişince çalan döngülerin seviyesini günceller.
+  void refreshVolumes() {
+    for (final e in _loops.entries) {
+      e.value.setVolume(_loopVol(e.key)).catchError((Object _) {});
+    }
+    if (!GameSettings.I.sound) {
+      stopAllLoops();
+    }
+  }
+
+  // ------------------------------------------------- yaşam döngüsü
+
+  /// Uygulama arka plana gidince tüm sesleri durdurur, dönünce döngüleri sürdürür.
+  Future<void> setActive(bool active) async {
+    if (_active == active) return;
+    _active = active;
+    appActive.value = active;
+    if (!active) {
+      for (final p in _loops.values) {
+        try {
+          await p.pause();
+        } catch (_) {}
+      }
+      for (final list in _pools.values) {
+        for (final p in list) {
+          try {
+            await p.stop();
+          } catch (_) {}
+        }
+      }
+    } else {
+      for (final e in _loops.entries) {
+        try {
+          await e.value.setVolume(_loopVol(e.key));
+          await e.value.play(AssetSource('sfx/${e.key}.wav'), volume: _loopVol(e.key));
+        } catch (_) {}
+      }
+    }
+  }
+
+  Future<void> disposeAll() async {
+    await stopAllLoops();
+    for (final list in _pools.values) {
+      for (final p in list) {
+        try {
+          await p.dispose();
+        } catch (_) {}
+      }
+    }
+    _pools.clear();
   }
 }
 

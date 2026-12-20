@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../audio.dart';
 import '../settings.dart';
+import 'shop_screen.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'lobby_screen.dart';
@@ -17,8 +18,18 @@ class MenuScreen extends StatefulWidget {
 class _MenuScreenState extends State<MenuScreen> {
   final GameSettings s = GameSettings.I;
 
+  @override
+  void initState() {
+    super.initState();
+    Sfx.I.startLoop('music_loop');
+  }
+
   void _go(Widget page) {
+    final inMenuMusic = page is ShopScreen || page is LobbyScreen;
+    if (!inMenuMusic) Sfx.I.stopLoop('music_loop');
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page)).then((_) {
+      Sfx.I.stopLoop('ambient_wind');
+      Sfx.I.startLoop('music_loop');
       if (mounted) setState(() {});
     });
   }
@@ -109,6 +120,14 @@ class _MenuScreenState extends State<MenuScreen> {
                             onTap: () => _go(const TrainingScreen()),
                           ),
                           const SizedBox(height: 10),
+                          NeonButton(
+                            label: 'SİLAH MAĞAZASI  ·  \$${s.money}',
+                            subtitle: 'Online maçlarda kazandığın parayla silah al',
+                            icon: Icons.shopping_cart,
+                            color: AppColors.yellow,
+                            onTap: () => _go(const ShopScreen()),
+                          ),
+                          const SizedBox(height: 10),
                           Row(
                             children: [
                               Expanded(
@@ -186,10 +205,19 @@ class _MenuScreenState extends State<MenuScreen> {
                   const SizedBox(height: 8),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: Text('Ses efektleri', style: hud(13, weight: FontWeight.w600)),
+                    title: Text('Sesler (hepsi)', style: hud(13, weight: FontWeight.w600)),
                     value: s.sound,
-                    onChanged: (v) => setLocal(() => s.sound = v),
+                    onChanged: (v) => setLocal(() {
+                      s.sound = v;
+                      Sfx.I.refreshVolumes();
+                      if (v) Sfx.I.startLoop('music_loop');
+                    }),
                   ),
+                  _vol(setLocal, 'Ana ses', s.volMaster, (v) => s.volMaster = v),
+                  _vol(setLocal, 'Efekt sesleri', s.volSfx, (v) => s.volSfx = v),
+                  _vol(setLocal, 'Ortam sesleri', s.volAmbient, (v) => s.volAmbient = v),
+                  _vol(setLocal, 'Arayüz sesleri', s.volUi, (v) => s.volUi = v),
+                  _vol(setLocal, 'Müzik', s.volMusic, (v) => s.volMusic = v),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text('Titreşim', style: hud(13, weight: FontWeight.w600)),
@@ -216,6 +244,28 @@ class _MenuScreenState extends State<MenuScreen> {
     if (mounted) setState(() {});
   }
 
+  Widget _vol(StateSetter setLocal, String label, double value, void Function(double) set) {
+    return Row(
+      children: [
+        SizedBox(width: 110, child: Text(label, style: hud(12, weight: FontWeight.w600))),
+        Expanded(
+          child: Slider(
+            value: value,
+            activeColor: AppColors.neon,
+            onChanged: (v) => setLocal(() {
+              set(v);
+              Sfx.I.refreshVolumes();
+            }),
+            onChangeEnd: (_) {
+              s.save();
+              Sfx.I.play('ui');
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
   void _openHelp() {
     showDialog<void>(
       context: context,
@@ -226,8 +276,8 @@ class _MenuScreenState extends State<MenuScreen> {
           width: 520,
           child: SingleChildScrollView(
             child: Text(
-              '1) Herkes aynı Wi-Fi ağına bağlansın. Wi-Fi yoksa bir telefon hotspot açsın, diğerleri ona bağlansın.\n\n'
-              '2) Bir kişi "ODA KUR"a bassın, diğerleri "ODAYA KATIL" ile odayı bulsun (çıkmazsa ekrandaki IP\'yi yazın).\n\n'
+              '1) Birbirinize 300 m yakında olun. İnternet (mobil veri) yeter, ortak Wi-Fi gerekmez.\n\n'
+              '2) Bir kişi "ODA KUR"a bassın ve ekrandaki ODA KODU\'nu arkadaşlarına söylesin. Diğerleri "ODAYA KATIL"da kodu yazsın (aynı Wi-Fi\'daysanız oda listede de çıkar).\n\n'
               '3) Her oyuncu kendi rengini seçsin ve mümkünse o renkte tişört/yelek giysin. 2 kişilik düelloda buna gerek yok.\n\n'
               '4) Telefonu yatay tut. Kamera rakibini algılayınca etrafında çerçeve çıkar; nişangah kırmızıya dönünce ateş et!\n\n'
               '5) Kafaya isabet daha çok hasar verir. Canın biterse birkaç saniye sonra yeniden doğarsın.\n\n'

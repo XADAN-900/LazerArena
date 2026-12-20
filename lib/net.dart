@@ -7,6 +7,8 @@ import 'package:flutter/foundation.dart';
 
 import 'geo.dart';
 import 'relay.dart';
+import 'settings.dart';
+import 'weapons.dart';
 
 const int kTcpPort = 47800;
 const int kUdpPort = 47801;
@@ -25,6 +27,9 @@ class NetPlayer {
   int team;
   int kills = 0;
   int deaths = 0;
+  int weapon = 0;
+  int earned = 0;
+  DateTime lastReward = DateTime.fromMillisecondsSinceEpoch(0);
 
   NetPlayer(this.id, this.name, this.color, this.team);
 
@@ -35,12 +40,16 @@ class NetPlayer {
         'team': team,
         'kills': kills,
         'deaths': deaths,
+        'weapon': weapon,
+        'earned': earned,
       };
 
   static NetPlayer fromJson(Map<String, dynamic> j) {
     final p = NetPlayer(_int(j['id']), (j['name'] ?? 'Oyuncu').toString(), _int(j['color']), _int(j['team']));
     p.kills = _int(j['kills']);
     p.deaths = _int(j['deaths']);
+    p.weapon = _int(j['weapon']);
+    p.earned = _int(j['earned']);
     return p;
   }
 }
@@ -94,6 +103,9 @@ class NetGame extends ChangeNotifier {
   int myId = -1;
   bool inGame = false;
   GeoPoint? myGeo;
+
+  /// Son bitmiş maçtan kazandığım para (host hesaplar).
+  int lastReward = 0;
   GameRules rules = GameRules();
   final Map<int, NetPlayer> players = {};
 
@@ -163,7 +175,7 @@ class NetGame extends ChangeNotifier {
     _nextId = 1;
     players
       ..clear()
-      ..[0] = NetPlayer(0, name, color, 0);
+      ..[0] = (NetPlayer(0, name, color, 0)..weapon = GameSettings.I.weaponIndex);
     server.listen(_onClient, onError: (Object _) {});
 
     final ips = await localIps();
@@ -230,7 +242,7 @@ class NetGame extends ChangeNotifier {
         return;
       }
       final id = _nextId++;
-      players[id] = NetPlayer(id, (m['name'] ?? 'Oyuncu').toString(), _int(m['color']), _autoTeam());
+      players[id] = NetPlayer(id, (m['name'] ?? 'Oyuncu').toString(), _int(m['color']), _autoTeam())..weapon = _wIdx(m['weapon']);
       _relayIds[k] = id;
       _relayKeys[id] = k;
       _relaySeen[id] = DateTime.now();
@@ -251,6 +263,8 @@ class NetGame extends ChangeNotifier {
     m['id'] = id;
     _hostProcess(m, id);
   }
+
+  int _wIdx(dynamic v) => _int(v).clamp(0, weapons.length - 1).toInt();
 
   /// Katılma isteğini doğrular. Reddedilirse sebebini döner.
   String? _checkJoin(Map<String, dynamic> m) {
@@ -315,13 +329,13 @@ class NetGame extends ChangeNotifier {
           return;
         }
         id = _nextId++;
-        players[id] = NetPlayer(id, (m['name'] ?? 'Oyuncu').toString(), _int(m['color']), _autoTeam());
+        players[id] = NetPlayer(id, (m['name'] ?? 'Oyuncu').toString(), _int(m['color']), _autoTeam())..weapon = _wIdx(m['weapon']);
         _clients[id] = s;
         _write(s, {'t': 'welcome', 'id': id});
         _broadcastLobby();
         return;
       }
-      m['id'] ??= id;
+      m['id'] = id;
       _hostProcess(m, id);
     }, onDone: () {
       if (id >= 0) _dropClient(id);
@@ -352,23 +366,46 @@ class NetGame extends ChangeNotifier {
         if (m['name'] != null) p.name = m['name'].toString();
         if (m['color'] != null) p.color = _int(m['color']);
         if (m['team'] != null && !inGame) p.team = _int(m['team']) == 1 ? 1 : 0;
+        if (m['weapon'] != null) p.weapon = _wIdx(m['weapon']);
         _broadcastLobby();
         return;
       case 'hit':
+        if (!inGame) return;
+        final shooter = players[senderId];
+        final target = players[_int(m['to'], -1)];
+        if (shooter == null || target == null || target.id == senderId) return;
+        m['from'] = senderId;
+        // Sunucu (kurucu) tarafı doğrulama: hasar, kullanılan silahın üst sınırını aşamaz.
+        final w = weapons[shooter.weapon];
+        final head = m['head'] == true;
+        final maxDmg = (w.damage * (head ? w.headMultiplier : 1.0)).ceil() + 1;
+        final dmg = _int(m['dmg']).clamp(1, maxDmg).toInt();
+        m['dmg'] = dmg;
+        final now = DateTime.now();
+        if (now.difference(shooter.lastReward).inMilliseconds >= 90) {
+          shooter.lastReward = now;
+          shooter.earned += head ? 15 : 10;
+        }
+        _broadcast(m);
+        return;
       case 'respawn':
         if (!inGame) return;
         _broadcast(m);
         return;
       case 'dead':
         if (!inGame) return;
-        final victim = _int(m['id'], -1);
+        final victim = senderId;
+        m['id'] = senderId;
         final killer = _int(m['by'], -1);
         players[victim]?.deaths++;
         final kp = players[killer];
         final vp = players[victim];
         if (kp != null && killer != victim) {
           final teamKill = rules.teams && vp != null && vp.team == kp.team;
-          if (!teamKill) kp.kills++;
+          if (!teamKill) {
+            kp.kills++;
+            kp.earned += 150;
+          }
         }
         _broadcast(m);
         _broadcast({'t': 'score', 'players': _playersJson()});
@@ -406,6 +443,7 @@ class NetGame extends ChangeNotifier {
     for (final p in players.values) {
       p.kills = 0;
       p.deaths = 0;
+      p.earned = 0;
     }
     const countdown = 5;
     _broadcast({
@@ -423,8 +461,61 @@ class NetGame extends ChangeNotifier {
     if (!isHost || !inGame) return;
     inGame = false;
     _gameTimer?.cancel();
-    _broadcast({'t': 'end', 'players': _playersJson()});
+    final rewards = _computeRewards();
+    _creditReward(rewards);
+    _broadcast({'t': 'end', 'players': _playersJson(), 'rewards': rewards});
     notifyListeners();
+  }
+
+  /// Maç sonu ödülleri (yalnızca kurucu hesaplar): isabet/öldürme geliri +
+  /// katılım + galibiyet + görev bonusları. Tek kişilik testte ödül yok.
+  Map<String, int> _computeRewards() {
+    final out = <String, int>{};
+    if (players.length < 2) return out;
+    final winners = <int>{};
+    if (rules.teams) {
+      final totals = [0, 0];
+      for (final p in players.values) {
+        totals[p.team.clamp(0, 1).toInt()] += p.kills;
+      }
+      if (totals[0] != totals[1]) {
+        final wt = totals[0] > totals[1] ? 0 : 1;
+        for (final p in players.values) {
+          if (p.team == wt) winners.add(p.id);
+        }
+      }
+    } else {
+      var best = 0;
+      for (final p in players.values) {
+        if (p.kills > best) best = p.kills;
+      }
+      if (best > 0) {
+        for (final p in players.values) {
+          if (p.kills == best) winners.add(p.id);
+        }
+      }
+    }
+    for (final p in players.values) {
+      var r = p.earned + 100; // katılım
+      if (winners.contains(p.id)) r += 300; // galibiyet
+      if (p.kills >= 5) r += 100; // görev: 5 öldürme
+      if (p.kills > 0 && p.deaths == 0) r += 100; // görev: ölmeden bitir
+      out['${p.id}'] = r;
+    }
+    return out;
+  }
+
+  void _creditReward(dynamic rewards) {
+    if (rewards is! Map) {
+      lastReward = 0;
+      return;
+    }
+    final v = _int(rewards['$myId']);
+    lastReward = v;
+    if (v > 0) {
+      GameSettings.I.money += v;
+      GameSettings.I.save();
+    }
   }
 
   List<Map<String, dynamic>> _playersJson() => [for (final p in players.values) p.toJson()];
@@ -464,7 +555,7 @@ class NetGame extends ChangeNotifier {
       _clientProcess(m);
       if (m['t'] == 'welcome' && !welcome.isCompleted) welcome.complete();
     }, onDone: _onHostLost, onError: (Object _) => _onHostLost(), cancelOnError: true);
-    _write(s, {'t': 'join', 'p': kProto, 'name': name, 'color': color, if (geo != null) 'lat': geo.lat, if (geo != null) 'lon': geo.lon});
+    _write(s, {'t': 'join', 'p': kProto, 'name': name, 'color': color, 'weapon': GameSettings.I.weaponIndex, if (geo != null) 'lat': geo.lat, if (geo != null) 'lon': geo.lon});
     try {
       await welcome.future.timeout(const Duration(seconds: 6));
     } catch (e) {
@@ -522,6 +613,7 @@ class NetGame extends ChangeNotifier {
           'k': _key,
           'name': name,
           'color': color,
+          'weapon': GameSettings.I.weaponIndex,
           if (geo != null) 'lat': geo.lat,
           if (geo != null) 'lon': geo.lon,
         };
@@ -585,6 +677,7 @@ class NetGame extends ChangeNotifier {
       case 'end':
         inGame = false;
         _readPlayers(m['players']);
+        _creditReward(m['rewards']);
         notifyListeners();
         break;
       case 'bye':
@@ -628,7 +721,7 @@ class NetGame extends ChangeNotifier {
     }
   }
 
-  void updateProfile({String? name, int? color, int? team}) {
+  void updateProfile({String? name, int? color, int? team, int? weapon}) {
     if (!active) return;
     if (isHost) {
       final p = players[0];
@@ -636,9 +729,10 @@ class NetGame extends ChangeNotifier {
       if (name != null) p.name = name;
       if (color != null) p.color = color;
       if (team != null && !inGame) p.team = team;
+      if (weapon != null) p.weapon = weapon;
       _broadcastLobby();
     } else {
-      send({'t': 'profile', if (name != null) 'name': name, if (color != null) 'color': color, if (team != null) 'team': team});
+      send({'t': 'profile', if (name != null) 'name': name, if (color != null) 'color': color, if (team != null) 'team': team, if (weapon != null) 'weapon': weapon});
     }
   }
 

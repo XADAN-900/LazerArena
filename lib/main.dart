@@ -36,8 +36,32 @@ Future<void> main() async {
   });
 }
 
-class GameApp extends StatelessWidget {
+class GameApp extends StatefulWidget {
   const GameApp({super.key});
+
+  @override
+  State<GameApp> createState() => _GameAppState();
+}
+
+class _GameAppState extends State<GameApp> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    Sfx.I.disposeAll();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Arka plana gidince bütün sesler durur, dönünce döngüler devam eder.
+    Sfx.I.setActive(state == AppLifecycleState.resumed);
+  }
 
   @override
   Widget build(BuildContext context) {

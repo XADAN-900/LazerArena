@@ -75,7 +75,7 @@ const List<Weapon> weapons = <Weapon>[
   ),
   Weapon(
     name: 'AK-47',
-    sfx: 'shot_rifle',
+    sfx: 'shot_ak',
     reloadSfx: 'reload_rifle',
     image: 'assets/images/vm_ak47.png',
     damage: 14,
@@ -95,8 +95,8 @@ const List<Weapon> weapons = <Weapon>[
   ),
   Weapon(
     name: 'M4A1',
-    sfx: 'shot_rifle',
-    reloadSfx: 'reload_rifle',
+    sfx: 'shot_m4',
+    reloadSfx: 'reload_m4',
     image: 'assets/images/vm_m4a1.png',
     damage: 12,
     mag: 30,
@@ -115,8 +115,8 @@ const List<Weapon> weapons = <Weapon>[
   ),
   Weapon(
     name: 'POMPALI',
-    sfx: 'shot_sniper',
-    reloadSfx: 'reload_sniper',
+    sfx: 'shot_shotgun',
+    reloadSfx: 'reload_shotgun',
     image: 'assets/images/vm_shotgun.png',
     damage: 65,
     mag: 6,
@@ -157,5 +157,7 @@ const List<Weapon> weapons = <Weapon>[
 
 enum HitKind { miss, body, head }
 
-/// Online maçta silahlar en kötüden en iyiye sırayla satın alınır.
+/// Silah fiyatları (ucuzdan pahalıya). Tabanca ücretsiz.
+const List<String> weaponCategories = <String>['TABANCA', 'TÜFEK', 'TÜFEK', 'POMPALI', 'NİŞANCI'];
+
 const List<int> weaponPrices = <int>[0, 400, 800, 1300, 2000];

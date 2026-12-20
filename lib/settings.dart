@@ -14,6 +14,17 @@ class GameSettings {
   int bestTraining = 0;
   String lastIp = '';
 
+  // Ses seviyeleri (0..1)
+  double volMaster = 1.0;
+  double volSfx = 1.0;
+  double volAmbient = 0.6;
+  double volUi = 0.9;
+  double volMusic = 0.5;
+
+  // Kalıcı ekonomi
+  int money = 500;
+  List<int> owned = <int>[0];
+
   SharedPreferences? _prefs;
 
   Future<void> load() async {
@@ -27,6 +38,15 @@ class GameSettings {
       vibration = p.getBool('vibration') ?? true;
       bestTraining = p.getInt('best') ?? 0;
       lastIp = p.getString('lastIp') ?? '';
+      volMaster = p.getDouble('volMaster') ?? 1.0;
+      volSfx = p.getDouble('volSfx') ?? 1.0;
+      volAmbient = p.getDouble('volAmbient') ?? 0.6;
+      volUi = p.getDouble('volUi') ?? 0.9;
+      volMusic = p.getDouble('volMusic') ?? 0.5;
+      money = p.getInt('money') ?? 500;
+      owned = (p.getStringList('owned') ?? <String>['0']).map((e) => int.tryParse(e) ?? 0).toList();
+      if (!owned.contains(0)) owned.add(0);
+      if (!owned.contains(weaponIndex)) weaponIndex = 0;
       if (!p.containsKey('name')) await save();
     } catch (_) {
       // Ayarlar okunamazsa varsayılanlarla devam et.
@@ -43,5 +63,12 @@ class GameSettings {
     await p.setBool('vibration', vibration);
     await p.setInt('best', bestTraining);
     await p.setString('lastIp', lastIp);
+    await p.setDouble('volMaster', volMaster);
+    await p.setDouble('volSfx', volSfx);
+    await p.setDouble('volAmbient', volAmbient);
+    await p.setDouble('volUi', volUi);
+    await p.setDouble('volMusic', volMusic);
+    await p.setInt('money', money);
+    await p.setStringList('owned', owned.map((e) => e.toString()).toList());
   }
 }

@@ -8,6 +8,8 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 
+import '../audio.dart';
+
 /// Antrenman: gerçek zamanlı 3D (three.js) AR sahnesi.
 /// Kamera görüntüsünün önünde animasyonlu askerler yürür, telefonu çevirdikçe
 /// dünyada sabit kalırlar. Oyun, uygulamanın içine gömülü ve yerel sunucudan çalışır.
@@ -60,11 +62,17 @@ class _AssetServer {
 class _TrainingScreenState extends State<TrainingScreen> {
   final _AssetServer _server = _AssetServer();
   WebViewController? _c;
+
+  void _onActive() {
+    final a = Sfx.I.appActive.value;
+    _c?.runJavaScript('window.__setActive&&window.__setActive(${a ? 'true' : 'false'})').catchError((Object _) {});
+  }
   String? _error;
 
   @override
   void initState() {
     super.initState();
+    Sfx.I.appActive.addListener(_onActive);
     WakelockPlus.enable().catchError((Object _) {});
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     _boot();
@@ -112,6 +120,7 @@ class _TrainingScreenState extends State<TrainingScreen> {
 
   @override
   void dispose() {
+    Sfx.I.appActive.removeListener(_onActive);
     WakelockPlus.disable().catchError((Object _) {});
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     _server.stop();

@@ -42,7 +42,9 @@ function play(n, vol = 1, rate = 1) {
   const g = AC.createGain(); g.gain.value = vol; s.connect(g).connect(AC.destination); s.start();
   return s;
 }
-addEventListener('pointerdown', () => { if (AC.state === 'suspended') AC.resume(); });
+addEventListener('pointerdown', () => { if (AC.state === 'suspended' && !window.__bg) AC.resume(); });
+window.__setActive = (a) => { window.__bg = !a; try { if (a) AC.resume(); else AC.suspend(); } catch (e) {} };
+document.addEventListener('visibilitychange', () => { try { if (document.hidden) AC.suspend(); else if (!window.__bg) AC.resume(); } catch (e) {} });
 
 // ------------------------------------------------------------------ sahne
 const canvas = $('gl');
