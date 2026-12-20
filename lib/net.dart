@@ -4,6 +4,8 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import 'geo.dart';
+
 const int kTcpPort = 47800;
 const int kUdpPort = 47801;
 const String kProto = 'blacksite1';
@@ -74,8 +76,9 @@ class FoundRoom {
   int players;
   bool inGame;
   DateTime seen;
+  GeoPoint? geo;
 
-  FoundRoom(this.ip, this.name, this.players, this.inGame, this.seen);
+  FoundRoom(this.ip, this.name, this.players, this.inGame, this.seen, [this.geo]);
 }
 
 /// Aynı Wi-Fi ağındaki (veya bir telefonun hotspot'undaki) oyuncuları
@@ -88,6 +91,7 @@ class NetGame extends ChangeNotifier {
   bool isHost = false;
   int myId = -1;
   bool inGame = false;
+  GeoPoint? myGeo;
   GameRules rules = GameRules();
   final Map<int, NetPlayer> players = {};
 
@@ -167,6 +171,8 @@ class NetGame extends ChangeNotifier {
       'name': players[0]?.name ?? 'Oda',
       'n': players.length,
       'g': inGame,
+      if (myGeo != null) 'lat': myGeo!.lat,
+      if (myGeo != null) 'lon': myGeo!.lon,
     }));
     for (final target in _broadcastTargets) {
       try {
@@ -200,6 +206,16 @@ class NetGame extends ChangeNotifier {
           _write(s, {'t': 'reject', 'reason': 'Farklı oyun sürümü'});
           s.destroy();
           return;
+        }
+        final jl = m['lat'];
+        final jo = m['lon'];
+        if (myGeo != null && jl is num && jo is num) {
+          final d = Geo.meters(myGeo!, GeoPoint(jl.toDouble(), jo.toDouble()));
+          if (d > Geo.maxMeters) {
+            _write(s, {'t': 'reject', 'reason': 'Odaya çok uzaksın (~${d.round()} m). Oyuncular aynı yerde olmalı.'});
+            s.destroy();
+            return;
+          }
         }
         if (inGame) {
           _write(s, {'t': 'reject', 'reason': 'Oyun şu an devam ediyor'});
@@ -337,7 +353,7 @@ class NetGame extends ChangeNotifier {
 
   // -------------------------------------------------------------- CLIENT --
 
-  Future<void> join(String ip, String name, int color) async {
+  Future<void> join(String ip, String name, int color, {GeoPoint? geo}) async {
     await leave();
     final s = await Socket.connect(ip, kTcpPort, timeout: const Duration(seconds: 5));
     try {
@@ -357,7 +373,7 @@ class NetGame extends ChangeNotifier {
       _clientProcess(m);
       if (m['t'] == 'welcome' && !welcome.isCompleted) welcome.complete();
     }, onDone: _onHostLost, onError: (Object _) => _onHostLost(), cancelOnError: true);
-    _write(s, {'t': 'join', 'p': kProto, 'name': name, 'color': color});
+    _write(s, {'t': 'join', 'p': kProto, 'name': name, 'color': color, if (geo != null) 'lat': geo.lat, if (geo != null) 'lon': geo.lon});
     try {
       await welcome.future.timeout(const Duration(seconds: 6));
     } catch (e) {
@@ -541,14 +557,18 @@ class RoomScanner {
           final name = (m['name'] ?? 'Oda').toString();
           final n = _int(m['n'], 1);
           final g = m['g'] == true;
+          final la = m['lat'];
+          final lo = m['lon'];
+          final rg = (la is num && lo is num) ? GeoPoint(la.toDouble(), lo.toDouble()) : null;
           if (idx >= 0) {
             list[idx]
               ..name = name
               ..players = n
               ..inGame = g
-              ..seen = DateTime.now();
+              ..seen = DateTime.now()
+              ..geo = rg;
           } else {
-            list.add(FoundRoom(ip, name, n, g, DateTime.now()));
+            list.add(FoundRoom(ip, name, n, g, DateTime.now(), rg));
           }
           rooms.value = list;
         } catch (_) {}

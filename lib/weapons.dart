@@ -27,6 +27,9 @@ class Weapon {
   /// Boş kovan sesi ne kadar sonra gelsin (nişancıda sürgü çekilince).
   final Duration casingDelay;
 
+  /// Gerçek boyuta göre ekran ölçeği (tabanca küçük, nişancı tüfeği büyük).
+  final double scale;
+
   const Weapon({
     required this.name,
     required this.sfx,
@@ -45,6 +48,7 @@ class Weapon {
     required this.eject,
     required this.src,
     required this.casingDelay,
+    this.scale = 1.0,
   });
 }
 
@@ -66,6 +70,7 @@ const List<Weapon> weapons = <Weapon>[
     muzzle: Offset(0.039, 0.233),
     eject: Offset(0.55, 0.12),
     src: Size(792, 508),
+    scale: 0.52,
     casingDelay: Duration(milliseconds: 380),
   ),
   Weapon(
@@ -85,6 +90,7 @@ const List<Weapon> weapons = <Weapon>[
     muzzle: Offset(0.054, 0.369),
     eject: Offset(0.72, 0.50),
     src: Size(696, 405),
+    scale: 1.0,
     casingDelay: Duration(milliseconds: 420),
   ),
   Weapon(
@@ -104,6 +110,7 @@ const List<Weapon> weapons = <Weapon>[
     muzzle: Offset(0.038, 0.23),
     eject: Offset(0.74, 0.40),
     src: Size(763, 450),
+    scale: 0.97,
     casingDelay: Duration(milliseconds: 420),
   ),
   Weapon(
@@ -123,6 +130,7 @@ const List<Weapon> weapons = <Weapon>[
     muzzle: Offset(0.05, 0.118),
     eject: Offset(0.78, 0.55),
     src: Size(755, 414),
+    scale: 1.08,
     casingDelay: Duration(milliseconds: 700),
   ),
   Weapon(
@@ -142,8 +150,12 @@ const List<Weapon> weapons = <Weapon>[
     muzzle: Offset(0.031, 0.103),
     eject: Offset(0.80, 0.60),
     src: Size(752, 504),
+    scale: 1.2,
     casingDelay: Duration(milliseconds: 1350),
   ),
 ];
 
 enum HitKind { miss, body, head }
+
+/// Online maçta silahlar en kötüden en iyiye sırayla satın alınır.
+const List<int> weaponPrices = <int>[0, 400, 800, 1300, 2000];

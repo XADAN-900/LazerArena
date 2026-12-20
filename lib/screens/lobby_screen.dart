@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../audio.dart';
+import '../geo.dart';
 import '../net.dart';
 import '../settings.dart';
 import '../theme.dart';
@@ -63,6 +64,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
       _error = null;
     });
     try {
+      net.myGeo = await Geo.current();
       await net.host(GameSettings.I.name, GameSettings.I.colorIndex);
       _myIps = await NetGame.localIps();
     } on SocketException catch (e) {
@@ -81,7 +83,18 @@ class _LobbyScreenState extends State<LobbyScreen> {
       _error = null;
     });
     try {
-      await net.join(ip, GameSettings.I.name, GameSettings.I.colorIndex);
+      final mine = await Geo.current();
+      for (final r in _scanner.rooms.value) {
+        if (r.ip == ip && r.geo != null && mine != null) {
+          final d = Geo.meters(mine, r.geo!);
+          if (d > Geo.maxMeters) {
+            _error = 'Bu oda çok uzakta (~${d.round()} m). Aynı yerde olmalısınız, yaklaşıp tekrar dene.';
+            if (mounted) setState(() => _busy = false);
+            return;
+          }
+        }
+      }
+      await net.join(ip, GameSettings.I.name, GameSettings.I.colorIndex, geo: mine);
       GameSettings.I.lastIp = ip;
       GameSettings.I.save();
       _scanner.stop();

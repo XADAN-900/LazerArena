@@ -35,8 +35,8 @@ class CombatLayer extends StatefulWidget {
 
   static Rect gunRect(Size s, Weapon wp) {
     final k = s.height * 1.7 / 1600;
-    final w = wp.src.width * k;
-    final h = wp.src.height * k;
+    final w = wp.src.width * k * wp.scale;
+    final h = wp.src.height * k * wp.scale;
     return Rect.fromLTWH(s.width - w + s.height * 0.01, s.height - h + s.height * 0.01, w, h);
   }
 

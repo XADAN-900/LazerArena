@@ -138,13 +138,19 @@ function applyOrientation() {
   if (ang < 0.004) return; // sensör titremesini yoksay
   camera.quaternion.slerp(qt, clamp(0.55 + ang * 5, 0.55, 1));
 }
-async function startCamera() {
-  const v = $('cam');
+async function startCamera(n) {
+  n = n || 0; const v = $('cam');
+  const tries = [{ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }, { video: { facingMode: 'environment' }, audio: false }, { video: true, audio: false }];
   try {
-    const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
-    v.srcObject = st; await v.play();
-  } catch (e) { dbg.textContent = 'kamera yok: ' + (e.name || e); }
+    const st = await navigator.mediaDevices.getUserMedia(tries[n % 3]);
+    v.srcObject = st; await v.play(); dbg.textContent = '';
+  } catch (e) {
+    const nm = e && e.name;
+    if (n < 15 && nm !== 'NotAllowedError') { dbg.textContent = 'kamera açılıyor...'; setTimeout(() => startCamera(n + 1), 900); }
+    else dbg.textContent = 'kamera yok: ' + (nm || e) + (nm === 'NotAllowedError' ? ' (ayarlardan kamera izni ver)' : ' (başka uygulama kamerayı kullanıyor olabilir)');
+  }
 }
+document.addEventListener('visibilitychange', () => { const v = $('cam'); if (!document.hidden && (!v.srcObject || !v.srcObject.active)) startCamera(0); });
 
 // ------------------------------------------------------------------ ilk kişi silah + eller
 const GLOVE = new THREE.MeshStandardMaterial({ color: 0x1c1d1f, roughness: 0.85, metalness: 0.05 });

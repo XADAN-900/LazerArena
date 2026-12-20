@@ -78,6 +78,7 @@ class _TrainingScreenState extends State<TrainingScreen> {
         final c = CameraController(cams.first, ResolutionPreset.low, enableAudio: false);
         await c.initialize();
         await c.dispose();
+        await Future<void>.delayed(const Duration(milliseconds: 900)); // kamera tamamen serbest kalsın
       }
     } catch (_) {}
     try {

@@ -47,7 +47,10 @@ class _BattleScreenState extends State<BattleScreen> with WidgetsBindingObserver
   StreamSubscription<Map<String, dynamic>>? _sub;
   Timer? _clock;
 
-  int _weaponIndex = GameSettings.I.weaponIndex.clamp(0, weapons.length - 1).toInt();
+  int _weaponIndex = 0;
+  int _money = 0;
+  final Set<int> _owned = <int>{0};
+  bool _shopOpen = false;
   double _hp = 100;
   bool _alive = true;
   DateTime? _respawnAt;
@@ -234,7 +237,8 @@ class _BattleScreenState extends State<BattleScreen> with WidgetsBindingObserver
         if (killer == me && victim != me) {
           Sfx.I.play('kill');
           Haptics.heavy();
-          _showBanner('ELİMİNE ETTİN: $vn', AppColors.green);
+          setState(() => _money += 150);
+          _showBanner('ELİMİNE ETTİN: $vn  +\$150', AppColors.green);
         }
         break;
       case 'end':
@@ -338,6 +342,7 @@ class _BattleScreenState extends State<BattleScreen> with WidgetsBindingObserver
     var dmg = _weapon.damage.toDouble();
     if (kind == HitKind.head) dmg *= _weapon.headMultiplier;
     net.send({'t': 'hit', 'from': net.myId, 'to': target.id, 'dmg': dmg.round(), 'head': kind == HitKind.head});
+    if (mounted) setState(() => _money += kind == HitKind.head ? 15 : 10);
     return kind;
   }
 
@@ -369,11 +374,131 @@ class _BattleScreenState extends State<BattleScreen> with WidgetsBindingObserver
 
   void _switchWeapon() {
     if (!_alive) return;
-    setState(() => _weaponIndex = (_weaponIndex + 1) % weapons.length);
-    GameSettings.I.weaponIndex = _weaponIndex;
-    GameSettings.I.save();
+    var next = _weaponIndex;
+    for (var i = 1; i <= weapons.length; i++) {
+      final c = (_weaponIndex + i) % weapons.length;
+      if (_owned.contains(c)) {
+        next = c;
+        break;
+      }
+    }
+    if (next == _weaponIndex) {
+      _hint('Başka silahın yok. MARKET\'ten yenisini al');
+      return;
+    }
+    setState(() => _weaponIndex = next);
     _onZoom(false);
     Sfx.I.play('empty');
+  }
+
+
+  // ------------------------------------------------------------ market
+
+  Widget _shopButton() {
+    return Positioned(
+      left: 10,
+      top: _screen.height * 0.40,
+      child: GestureDetector(
+        onTap: () => setState(() => _shopOpen = !_shopOpen),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          decoration: BoxDecoration(
+            color: AppColors.panel,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: AppColors.yellow, width: 1.5),
+          ),
+          child: Text('MARKET  \$$_money', style: hud(13, color: AppColors.yellow)),
+        ),
+      ),
+    );
+  }
+
+  void _buy(int i) {
+    final price = weaponPrices[i];
+    if (_owned.contains(i)) {
+      setState(() {
+        _weaponIndex = i;
+        _shopOpen = false;
+      });
+      return;
+    }
+    if (!_owned.contains(i - 1)) {
+      _hint('Önce bir önceki silahı al');
+      return;
+    }
+    if (_money < price) {
+      _hint('Para yetmiyor: \$$price gerekli');
+      return;
+    }
+    setState(() {
+      _money -= price;
+      _owned.add(i);
+      _weaponIndex = i;
+      _shopOpen = false;
+    });
+    Sfx.I.play('respawn');
+    _showBanner('${weapons[i].name} ALINDI', AppColors.green);
+  }
+
+  Widget _shopPanel() {
+    return Positioned.fill(
+      child: GestureDetector(
+        onTap: () => setState(() => _shopOpen = false),
+        child: Container(
+          color: Colors.black.withOpacity(0.6),
+          alignment: Alignment.center,
+          child: GestureDetector(
+            onTap: () {},
+            child: Container(
+              width: 380,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppColors.panel,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppColors.yellow, width: 1.5),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('MARKET   \$$_money', style: hud(18, color: AppColors.yellow)),
+                  const SizedBox(height: 4),
+                  Text('Düşman vurarak para kazan, silahları sırayla al', style: hud(10, color: AppColors.dim, weight: FontWeight.w600)),
+                  const SizedBox(height: 8),
+                  for (var i = 0; i < weapons.length; i++)
+                    GestureDetector(
+                      onTap: () => _buy(i),
+                      child: Container(
+                        margin: const EdgeInsets.symmetric(vertical: 3),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: i == _weaponIndex ? Colors.white12 : Colors.white10,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(child: Text(weapons[i].name, style: hud(14))),
+                            Text(
+                              _owned.contains(i)
+                                  ? (i == _weaponIndex ? 'KULLANILIYOR' : 'SEÇ')
+                                  : (_owned.contains(i - 1) ? '\$${weaponPrices[i]}' : 'KİLİTLİ'),
+                              style: hud(
+                                13,
+                                color: _owned.contains(i)
+                                    ? AppColors.green
+                                    : (_owned.contains(i - 1) && _money >= weaponPrices[i] ? AppColors.yellow : AppColors.dim),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   // ------------------------------------------------------------ exit
@@ -445,6 +570,8 @@ class _BattleScreenState extends State<BattleScreen> with WidgetsBindingObserver
                 onSwitchWeapon: _switchWeapon,
               ),
               _topBar(),
+              _shopButton(),
+              if (_shopOpen) _shopPanel(),
               if (_camError != null) _cameraErrorPanel(),
               if (!_started && !_ended) _countdownOverlay(),
               if (!_alive && !_ended) _deadOverlay(),
