@@ -70,7 +70,7 @@ const List<Weapon> weapons = <Weapon>[
     muzzle: Offset(0.039, 0.233),
     eject: Offset(0.55, 0.12),
     src: Size(792, 508),
-    scale: 0.52,
+    scale: 0.75,
     casingDelay: Duration(milliseconds: 380),
   ),
   Weapon(

@@ -35,10 +35,13 @@ class CombatLayer extends StatefulWidget {
   final VoidCallback? onSwitchWeapon;
 
   static Rect gunRect(Size s, Weapon wp) {
-    final k = s.height * 1.7 / 1600;
+    // Birinci şahıs tutuş: silah alt-orta/sağda, namlu ekran ortasına (nişangâha) bakar,
+    // tamamen görünür; ateş düğmesi ve cephane kutusunun altında kalmaz.
+    final k = s.height * 2.0 / 1600;
     final w = wp.src.width * k * wp.scale;
     final h = wp.src.height * k * wp.scale;
-    return Rect.fromLTWH(s.width - w + s.height * 0.01, s.height - h + s.height * 0.01, w, h);
+    final right = s.width * 0.78;
+    return Rect.fromLTWH(right - w, s.height - h + s.height * 0.035, w, h);
   }
 
   @override
@@ -379,7 +382,7 @@ class CombatLayerState extends State<CombatLayer> with TickerProviderStateMixin 
           // Mermi sayacı
           Positioned(
             right: 18,
-            bottom: 10,
+            top: size.height * 0.62,
             child: IgnorePointer(child: _ammoBox(w)),
           ),
           // Sol taraf: ateş + şarjör
