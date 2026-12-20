@@ -561,7 +561,7 @@ class _BattleScreenState extends State<BattleScreen> with WidgetsBindingObserver
     final s = GameSettings.I;
     return Positioned(
       left: 10,
-      top: 62,
+      top: 90,
       child: Row(
         children: [
           _gearBtn(Icons.circle, AppColors.red, s.frag, _throwFrag),
@@ -642,11 +642,6 @@ class _BattleScreenState extends State<BattleScreen> with WidgetsBindingObserver
             fit: StackFit.expand,
             children: [
               CoverCamera(controller: _cam),
-              IgnorePointer(
-                child: CustomPaint(
-                  painter: _BodyPainter(_tracker, _visionTick, _locked, _screen, _labelFor),
-                ),
-              ),
               if (!_alive) IgnorePointer(child: Container(color: Colors.black.withOpacity(0.55))),
               CombatLayer(
                 key: _combat,
