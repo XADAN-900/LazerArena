@@ -35,13 +35,12 @@ class CombatLayer extends StatefulWidget {
   final VoidCallback? onSwitchWeapon;
 
   static Rect gunRect(Size s, Weapon wp) {
-    // Birinci şahıs tutuş: silah alt-orta/sağda, namlu ekran ortasına (nişangâha) bakar,
-    // tamamen görünür; ateş düğmesi ve cephane kutusunun altında kalmaz.
-    final k = s.height * 1.45 / 1600;
-    final w = wp.src.width * k * wp.scale;
-    final h = wp.src.height * k * wp.scale;
-    final right = s.width * 0.72;
-    return Rect.fromLTWH(right - w, s.height - h + s.height * 0.04, w, h);
+    // Birinci şahıs: silah arkadan, namlu ileri (nişangâha) bakar, dipçik ekranın altından çıkar.
+    // 3D antrenman görünümüyle aynı oran: 720 birim yükseklik referansı.
+    final k = s.height / 720;
+    final w = wp.src.width * k;
+    final h = wp.src.height * k;
+    return Rect.fromLTWH(s.width / 2 + wp.ox * k, s.height - h, w, h);
   }
 
   @override
@@ -319,7 +318,7 @@ class CombatLayerState extends State<CombatLayer> with TickerProviderStateMixin 
                   final up = _swap.isAnimating ? 1 - Curves.easeOutCubic.transform(_swap.value) : 0.0;
                   final dx = r * 26 * w.recoil + sway * 3 + _kickX * r * 6 + shake + up * gun.width * 0.18;
                   final dy = r * 34 * w.recoil + math.cos(_idle.value * 4 * math.pi) * 2 + reloadDip * gun.height * 0.45 + up * gun.height * 0.85;
-                  final rot = -0.07 + r * 0.10 * w.recoil + reloadDip * 0.35 - up * 0.45;
+                  final rot = r * 0.10 * w.recoil + reloadDip * 0.35 - up * 0.45;
                   final flashOn = _beam.isAnimating && _beam.value < 0.55;
                   final flashW = gun.width * (0.5 + 0.12 * _kickX.abs()) * (0.7 + 0.3 * w.recoil);
                   final flashH = flashW / 2;

@@ -774,4 +774,4 @@ function frame() {
     setTimeout(hideLoad, 7000);
   } catch (e) { $('ltxt').textContent = 'HATA: ' + e; console.error(e); toFlutter('error:' + e); }
 })();
-window.__S = S; window.__cam = camera; window.__THREE = THREE;
+window.__S = S; window.__cam = camera; window.__THREE = THREE; window.__sw = switchWeapon; window.__vm = () => ({ vm: viewmodel, fl: flashSprite });
