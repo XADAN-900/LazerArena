@@ -14,7 +14,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const CAM_H = 1.45;
 const BASE_FOV = 62;
 const WEAPONS = [
-  { id: 'Luger',   name: 'LUGER P08', sfx: 'shot_pistol', rel: 'reload_pistol', dmg: 24, mag: 8,  rate: 0.24,  auto: false, head: 1.8, recoil: 0.7, zoom: 1, len: 0.30, pos: [0.14, -0.13, -0.50], rg: [0, -0.07, 0.06], lg: null, relMs: 1300, cost: 0 },
+  { id: 'Luger',   name: 'LUGER P08', sfx: 'shot_pistol', rel: 'reload_pistol', dmg: 24, mag: 8,  rate: 0.24,  auto: false, head: 1.8, recoil: 0.7, zoom: 1, len: 0.30, pos: [0.14, -0.13, -0.50], rg: [0, -0.075, 0.09], lg: null, relMs: 1300, flip: true, cost: 0 },
   { id: 'AK47',    name: 'AK-47',     sfx: 'shot_rifle',  rel: 'reload_rifle',  dmg: 14, mag: 30, rate: 0.115, auto: true,  head: 1.6, recoil: 0.5, zoom: 1, len: 0.78, pos: [0.15, -0.16, -0.68], rg: [0, -0.08, 0.14], lg: [0, -0.045, -0.22], relMs: 2000, cost: 0 },
   { id: 'M4A1',    name: 'M4A1',      sfx: 'shot_rifle',  rel: 'reload_rifle',  dmg: 12, mag: 30, rate: 0.09,  auto: true,  head: 1.6, recoil: 0.4, zoom: 1, len: 0.74, pos: [0.15, -0.16, -0.68], rg: [0, -0.08, 0.13], lg: [0, -0.045, -0.20], relMs: 2000, cost: 0 },
   { id: 'Shotgun', name: 'POMPALI',   sfx: 'shot_sniper', rel: 'reload_sniper', dmg: 65, mag: 6,  rate: 0.85,  auto: false, head: 1.4, recoil: 0.9, zoom: 1, len: 0.80, pos: [0.15, -0.16, -0.68], rg: [0, -0.08, 0.15], lg: [0, -0.05, -0.22], relMs: 2400, cost: 0 },
@@ -93,7 +93,7 @@ function loadModel(name) {
     undefined, (e) => { console.error('model', name, e); loadedCount++; res(); }));
 }
 /** Silah modelini merkezle, boyla, namlu -Z'ye bakacak şekilde bir grup döndür. */
-function normGun(name, len) {
+function normGun(name, len, flip) {
   const g = models[name]; if (!g) return null;
   const obj = SkeletonUtils.clone(g.scene);
   const holder = new THREE.Group(); holder.add(obj); holder.updateMatrixWorld(true);
@@ -101,14 +101,14 @@ function normGun(name, len) {
   const k = len / Math.max(size.x, size.y, size.z);
   const c = box.getCenter(new THREE.Vector3());
   obj.position.sub(c);
-  const wrap = new THREE.Group(); wrap.add(obj); wrap.scale.setScalar(k);
+  const wrap = new THREE.Group(); wrap.add(obj); wrap.scale.setScalar(k); if (flip) wrap.rotation.y = Math.PI;
   const root = new THREE.Group(); root.add(wrap);
   root.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.material = o.material.clone(); } });
   return root;
 }
 
 // ------------------------------------------------------------------ durum
-const S = {
+const S = { ads: 0,
   hp: 100, armor: 100, money: 400, score: 0, wave: 0, kills: 0, shots: 0, hits: 0,
   over: false, wi: 1, ammo: [], reloading: false, nextShot: 0, firing: false, zoomed: false,
   best: +(localStorage.getItem('bs_best') || 0), spawning: false, soldiers: [], fx: [], casings: [], guns: [],
@@ -175,7 +175,7 @@ function makeHand(kind, at, side) {
 }
 function buildViewmodel() {
   if (viewmodel) vmRoot.remove(viewmodel);
-  const w = WEAPONS[S.wi]; const root = normGun(w.id, w.len); if (!root) return;
+  const w = WEAPONS[S.wi]; const root = normGun(w.id, w.len, w.flip); if (!root) return;
   const grp = new THREE.Group(); grp.add(root);
   grp.add(makeHand('grip', w.rg, 1));
   if (w.lg) grp.add(makeHand('under', w.lg, -1));
@@ -249,7 +249,36 @@ function mkDrone(typeName, x, z, tx, tz) {
     shootIn: rnd(1.2, 3), burst: 0, shotT: 0, flash: 0, hitFlash: 0, flinch: 0, flinchAxis: new THREE.Vector3(1, 0, 0),
     yaw: Math.atan2(-x, -z), stunned: 0, spin: 1, mi: 0, speed: T.speed * rnd(0.92, 1.1) + S.wave * 0.03,
   };
-  root.rotation.y = s.yaw; S.soldiers.push(s); return s;
+  root.rotation.y = s.yaw; s.hum = mkHum(T); S.soldiers.push(s); return s;
+}
+
+// ------------------------------------------------------------------ dron pervane sesi (3B konumlu)
+function mkHum(T) {
+  try {
+    const o1 = AC.createOscillator(), o2 = AC.createOscillator(), lp = AC.createBiquadFilter(), g = AC.createGain(), pn = AC.createPanner();
+    o1.type = 'sawtooth'; o2.type = 'square'; o1.frequency.value = 118 / Math.sqrt(T.scale); o2.frequency.value = o1.frequency.value * 2.01;
+    lp.type = 'lowpass'; lp.frequency.value = 700; g.gain.value = 0.0;
+    pn.panningModel = 'HRTF'; pn.distanceModel = 'inverse'; pn.refDistance = 1.5; pn.rolloffFactor = 1.3;
+    const g2 = AC.createGain(); g2.gain.value = 0.45; o1.connect(lp); o2.connect(g2); g2.connect(lp); lp.connect(g); g.connect(pn); pn.connect(AC.destination);
+    // pervane titreşimi (AM)
+    const lfo = AC.createOscillator(), lg = AC.createGain(); lfo.frequency.value = 38; lg.gain.value = 0.35; lfo.connect(lg); lg.connect(g.gain);
+    o1.start(); o2.start(); lfo.start();
+    return { o1, o2, lfo, g, pn, base: o1.frequency.value };
+  } catch (e) { return null; }
+}
+function updateHum(s, dt) {
+  const h = s.hum; if (!h) return; const p = s.root.position;
+  if (h.pn.positionX) { h.pn.positionX.value = p.x; h.pn.positionY.value = p.y; h.pn.positionZ.value = p.z; } else h.pn.setPosition(p.x, p.y, p.z);
+  const spd = s.vel.length(); const f = h.base * (1 + spd * 0.05 + (s.dead ? -clamp(s.deadT, 0, 1) * 0.5 : 0));
+  h.o1.frequency.value = f; h.o2.frequency.value = f * 2.01;
+  const vol = S.over ? 0 : s.dead ? Math.max(0, 0.14 - s.deadT * 0.1) : s.stunned > 0 ? 0.05 : 0.11;
+  h.g.gain.value = vol;
+}
+function stopHum(s) { const h = s.hum; if (!h) return; try { h.o1.stop(); h.o2.stop(); h.lfo.stop(); h.pn.disconnect(); } catch (e) {} s.hum = null; }
+function updateListener() {
+  const L = AC.listener, p = camera.position; tv.set(0, 0, -1).applyQuaternion(camera.quaternion); tv2.set(0, 1, 0).applyQuaternion(camera.quaternion);
+  if (L.positionX) { L.positionX.value = p.x; L.positionY.value = p.y; L.positionZ.value = p.z; L.forwardX.value = tv.x; L.forwardY.value = tv.y; L.forwardZ.value = tv.z; L.upX.value = tv2.x; L.upY.value = tv2.y; L.upZ.value = tv2.z; }
+  else { L.setPosition(p.x, p.y, p.z); L.setOrientation(tv.x, tv.y, tv.z, tv2.x, tv2.y, tv2.z); }
 }
 function waveTypes(n) {
   const arr = [];
@@ -263,7 +292,7 @@ function spawnWave() {
   const n = Math.min(2 + S.wave, 9); const base = lookYaw();
   waveTypes(n).forEach((t, i) => {
     const ang = base + rnd(-1, 1) * (i === 0 ? 0.35 : 1.9);
-    const far = rnd(12, 17), near = rnd(3.5, 6.5), ta = ang + rnd(-0.3, 0.3);
+    const far = rnd(9, 13), near = rnd(3.5, 6.5), ta = ang + rnd(-0.3, 0.3);
     mkDrone(t, Math.sin(ang) * far, Math.cos(ang) * far, Math.sin(ta) * near, Math.cos(ta) * near);
   });
   banner(`DALGA ${S.wave}  ·  ${n} DRON`); play('go', 0.7); hud();
@@ -277,6 +306,7 @@ function newTarget(s) {
 function lerpAngle(a, b, t) { const d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * t; }
 
 function updateSoldier(s, dt) {
+  updateHum(s, dt);
   if (s.hitFlash > 0) { s.hitFlash = Math.max(0, s.hitFlash - dt * 5); for (const m of s.mat) m.emissive.setRGB(s.hitFlash * 0.8, s.hitFlash * 0.45, s.hitFlash * 0.2); }
   if (s.dead) return updateDead(s, dt);
   if (S.over) return;
@@ -290,11 +320,12 @@ function updateSoldier(s, dt) {
   if (s.stunned > 0) { p.y = Math.max(0.5, p.y - dt * 0.5); s.vel.multiplyScalar(0.9); }
   else {
     const dx = want.x - p.x, dy = want.y - p.y, dz = want.z - p.z, d = Math.hypot(dx, dy, dz);
-    if (!s.standing && d < 0.25) { s.standing = true; s.stateT = 0; s.standFor = rnd(2.5, 5.5); s.shootIn = rnd(0.4, 1.3); }
+    if (!s.standing && d < 0.25) { s.standing = true; s.stateT = 0; s.standFor = rnd(1.6, 3.6); s.shootIn = rnd(0.4, 1.3); }
     if (!s.standing) dv.set(dx / d, dy / d, dz / d).multiplyScalar(Math.min(s.speed, d * 2.2 + 0.3));
     s.vel.lerp(dv, Math.min(1, dt * 2.4));
     p.addScaledVector(s.vel, dt);
-    p.y += Math.sin(s.phase * 2.3) * 0.0016 * 60 * dt * 0.7;
+    p.y += Math.sin(s.phase * 2.3) * 0.067 * dt;
+    if (s.standing) { p.x += Math.sin(s.phase * 0.9 + s.mi) * 0.55 * dt; p.z += Math.cos(s.phase * 0.7) * 0.4 * dt; p.y += Math.cos(s.phase * 1.3) * 0.25 * dt; }
   }
   s.yaw = lerpAngle(s.yaw, Math.atan2(-p.x, -p.z), Math.min(1, dt * 4));
   s.root.rotation.y = s.yaw;
@@ -442,8 +473,9 @@ function switchWeapon() {
   if (S.over) return; S.wi = (S.wi + 1) % WEAPONS.length; setZoom(false); S.reloading = false; buildViewmodel(); play('empty', 0.6); hud();
 }
 function setZoom(z) {
-  S.zoomed = z && WEAPONS[S.wi].zoom > 1; camera.fov = S.zoomed ? BASE_FOV / WEAPONS[S.wi].zoom : BASE_FOV; camera.updateProjectionMatrix();
-  vmRoot.visible = !S.zoomed; $('aim').classList.toggle('on', S.zoomed); $('scope').style.display = S.zoomed ? 'block' : 'none';
+  S.zoomed = !!z; const sc = WEAPONS[S.wi].zoom > 1;
+  $('aim').classList.toggle('on', S.zoomed); if (!S.zoomed) $('scope').style.display = 'none';
+  if (!sc) vmRoot.visible = true;
 }
 
 // ------------------------------------------------------------------ güçlendirmeler (Light Wars tarzı)
@@ -538,7 +570,7 @@ function gameOver() {
   $('obest').textContent = (nb ? 'YENİ REKOR! ' : '') + 'En iyi: ' + S.best; $('over').style.display = 'flex'; setZoom(false);
 }
 function restart() {
-  for (const s of S.soldiers) { scene.remove(s.root); scene.remove(s.gun); } S.soldiers = [];
+  for (const s of S.soldiers) { stopHum(s); scene.remove(s.root); scene.remove(s.gun); } S.soldiers = [];
   for (const t of S.turrets) scene.remove(t.g); S.turrets = [];
   Object.assign(S, { hp: 100, armor: 100, money: 400, score: 0, wave: 0, kills: 0, shots: 0, hits: 0, over: false, reloading: false, spawning: false, shield: 0, stun: 0, cd: { shield: 0, flash: 0, strike: 0, turret: 0 } });
   S.ammo = WEAPONS.map((w) => w.mag); $('over').style.display = 'none'; hud(); spawnWave();
@@ -573,17 +605,19 @@ function drawArrows() {
 
 function drawRadar() {
   const W = 120, c = W / 2; radar.clearRect(0, 0, W, W);
-  radar.fillStyle = 'rgba(0,12,4,.55)'; radar.beginPath(); radar.arc(c, c, c - 1, 0, 7); radar.fill();
-  radar.strokeStyle = 'rgba(120,255,160,.45)'; radar.lineWidth = 1; radar.beginPath(); radar.arc(c, c, c - 2, 0, 7); radar.stroke(); radar.beginPath(); radar.arc(c, c, c / 2, 0, 7); radar.stroke();
+  radar.fillStyle = 'rgba(0,12,4,.6)'; radar.beginPath(); radar.arc(c, c, c - 1, 0, 7); radar.fill();
+  radar.strokeStyle = 'rgba(120,255,160,.4)'; radar.lineWidth = 1; radar.beginPath(); radar.arc(c, c, c - 2, 0, 7); radar.stroke(); radar.beginPath(); radar.arc(c, c, c / 2, 0, 7); radar.stroke();
   radar.beginPath(); radar.moveTo(c, 2); radar.lineTo(c, W - 2); radar.moveTo(2, c); radar.lineTo(W - 2, c); radar.stroke();
-  const fy = lookYaw();
-  radar.fillStyle = 'rgba(120,255,160,.15)'; radar.beginPath(); radar.moveTo(c, c); radar.arc(c, c, c - 2, -Math.PI / 2 - 0.55, -Math.PI / 2 + 0.55); radar.fill();
+  const fy = lookYaw(), ang = Math.atan2(Math.cos(fy), Math.sin(fy)); // bakış yönü (ekran açısı)
+  const g = radar.createRadialGradient(c, c, 4, c, c, c - 2); g.addColorStop(0, 'rgba(140,255,170,.55)'); g.addColorStop(1, 'rgba(140,255,170,.06)');
+  radar.fillStyle = g; radar.beginPath(); radar.moveTo(c, c); radar.arc(c, c, c - 2, ang - 0.5, ang + 0.5); radar.closePath(); radar.fill();
+  radar.strokeStyle = 'rgba(160,255,190,.9)'; radar.lineWidth = 1.5; radar.beginPath(); radar.moveTo(c, c); radar.lineTo(c + Math.cos(ang) * (c - 3), c + Math.sin(ang) * (c - 3)); radar.stroke();
+  radar.fillStyle = '#fff'; radar.beginPath(); radar.arc(c, c, 2.5, 0, 7); radar.fill();
   for (const s of S.soldiers) {
-    if (s.dead) continue; const dx = s.root.position.x, dz = s.root.position.z; const d = Math.hypot(dx, dz); const a = Math.atan2(dx, dz) - fy;
-    const r = Math.min(d / 14, 1) * (c - 5); const x = c + Math.sin(-a) * r * -1, y = c - Math.cos(a) * r;
-    radar.fillStyle = s.type === 'heavy' ? '#ff9a30' : s.type === 'striker' ? '#c07bff' : '#35e0ff'; radar.beginPath(); radar.arc(c - Math.sin(a) * r, c - Math.cos(a) * r, 4, 0, 7); radar.fill();
+    if (s.dead) continue; const dx = s.root.position.x, dz = s.root.position.z, d = Math.hypot(dx, dz);
+    const r = Math.min(d / 14, 1) * (c - 6), k = d > 0 ? r / d : 0;
+    radar.fillStyle = s.type === 'heavy' ? '#ff9a30' : s.type === 'striker' ? '#c07bff' : '#35e0ff'; radar.beginPath(); radar.arc(c + dx * k, c + dz * k, 4, 0, 7); radar.fill();
   }
-  for (const t of S.turrets) { const dx = t.g.position.x, dz = t.g.position.z; const a = Math.atan2(dx, dz) - fy; const r = Math.min(Math.hypot(dx, dz) / 14, 1) * (c - 5); radar.fillStyle = '#4fc3f7'; radar.fillRect(c + Math.sin(a) * r - 2, c - Math.cos(a) * r - 2, 4, 4); }
 }
 
 // ------------------------------------------------------------------ girdi
@@ -600,7 +634,7 @@ let drag = null;
 addEventListener('pointerdown', (e) => { if (e.target === canvas || e.target === document.body) drag = { x: e.clientX, y: e.clientY, id: e.pointerId }; });
 addEventListener('pointermove', (e) => {
   if (!drag || e.pointerId !== drag.id) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
-  const k = 0.0035 * (S.zoomed ? 0.4 : 1); if (haveOri) look.dyaw -= dx * k * 0.5; else { look.yaw -= dx * k; look.pitch = clamp(look.pitch - dy * k, -1.2, 1.2); }
+  const k = 0.0035 * (S.zoomed ? 0.55 : 1); if (haveOri) look.dyaw -= dx * k * 0.5; else { look.yaw -= dx * k; look.pitch = clamp(look.pitch - dy * k, -1.2, 1.2); }
 });
 addEventListener('pointerup', (e) => { if (drag && e.pointerId === drag.id) drag = null; });
 
@@ -618,12 +652,23 @@ function frame() {
     const b = viewmodel.userData.base, w = WEAPONS[S.wi];
     recoilT = Math.max(0, recoilT - dt * 9); const r = recoilT * recoilT;
     const prog = S.reloading ? Math.min(1, (performance.now() - S.reloadT0) / S.reloadDur) : 0; const dip = S.reloading ? Math.sin(prog * Math.PI) : 0;
-    viewmodel.position.set(b.x + kick * r * 0.01, b.y - dip * 0.24, b.z + r * 0.07 * w.recoil + dip * 0.05);
-    viewmodel.rotation.set(r * 0.12 * w.recoil + dip * 0.75, kick * r * 0.04, dip * -0.5);
+    S.ads += ((S.zoomed ? 1 : 0) - S.ads) * Math.min(1, dt * 11);
+    const zf = w.zoom > 1 ? w.zoom : 1.3, fovT = BASE_FOV / (1 + (zf - 1) * S.ads);
+    if (Math.abs(camera.fov - fovT) > 0.02) { camera.fov = fovT; camera.updateProjectionMatrix(); }
+    const scoped = w.zoom > 1 && S.ads > 0.85; vmRoot.visible = !scoped; $('scope').style.display = scoped ? 'block' : 'none';
+    // silah ataleti: kamera döndükçe silah geriden gelir, nefes alma salınımı
+    const fyN = lookYaw(); tv.set(0, 0, -1).applyQuaternion(camera.quaternion); const pN = tv.y;
+    if (S.pYaw !== undefined) { let dy = fyN - S.pYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); S.lagX = clamp((S.lagX || 0) + dy * 0.35, -0.06, 0.06); S.lagY = clamp((S.lagY || 0) - (pN - S.pPitch) * 0.5, -0.05, 0.05); }
+    S.pYaw = fyN; S.pPitch = pN; const decay = Math.exp(-dt * 7); S.lagX = (S.lagX || 0) * decay; S.lagY = (S.lagY || 0) * decay;
+    const idle = 1 - S.ads * 0.8, bx = Math.sin(t * 1.4) * 0.0022 * idle, by = Math.sin(t * 2.1) * 0.0026 * idle;
+    const ax = b.x * (1 - S.ads) + S.ads * 0.0, ay = b.y + (-0.088 - b.y) * S.ads, az = b.z - S.ads * 0.05;
+    viewmodel.position.set(ax + bx + (S.lagX || 0) * idle + kick * r * 0.01, ay + by + (S.lagY || 0) * idle - dip * 0.24, az + r * 0.07 * w.recoil + dip * 0.05);
+    viewmodel.rotation.set(r * 0.12 * w.recoil + dip * 0.75 + (S.lagY || 0) * 1.2, kick * r * 0.04 + (S.lagX || 0) * 1.5, dip * -0.5 - (S.lagX || 0) * 1.0);
     flashT = Math.max(0, flashT - dt); if (flashSprite) { flashSprite.material.opacity = flashT > 0 ? 1 : 0; flashSprite.material.rotation = Math.random() * 6.28; } camLight.intensity = flashT > 0 ? 6 : 0;
   }
+  updateListener();
   for (const s of S.soldiers) updateSoldier(s, dt);
-  S.soldiers = S.soldiers.filter((s) => { if (s.dead && s.deadT > 4) { scene.remove(s.root); scene.remove(s.gun); return false; } return true; });
+  S.soldiers = S.soldiers.filter((s) => { if (s.dead && s.deadT > 4) { stopHum(s); scene.remove(s.root); scene.remove(s.gun); return false; } return true; });
   S.turrets = S.turrets.filter((tr) => updateTurret(tr, dt));
   for (const f of S.fx) {
     f.life -= dt; const u = clamp(f.life / f.max, 0, 1);
@@ -652,7 +697,7 @@ function frame() {
   try {
     await Promise.all([loadSfx(['shot_pistol', 'shot_rifle', 'shot_sniper', 'reload_pistol', 'reload_rifle', 'reload_sniper', 'hit', 'kill', 'damage', 'death', 'empty', 'go', 'respawn', 'explosion', 'beep']),
       ...['AK47', 'M4A1', 'Luger', 'Shotgun', 'Sniper'].map(loadModel)]);
-    S.ammo = WEAPONS.map((w) => w.mag); buildViewmodel(); hud(); startCamera(); $('load').style.display = 'none'; frame(); calibUntil = performance.now() + 2500; banner('TELEFONU SABİT TUT...'); setTimeout(spawnWave, 2600); toFlutter('ready');
+    S.ammo = WEAPONS.map((w) => w.mag); buildViewmodel(); hud(); startCamera(); $('load').style.display = 'none'; frame(); calibUntil = performance.now() + 1500; banner('TELEFONU SABİT TUT...'); setTimeout(spawnWave, 1600); toFlutter('ready');
   } catch (e) { $('ltxt').textContent = 'HATA: ' + e; console.error(e); toFlutter('error:' + e); }
 })();
 window.__S = S; window.__cam = camera; window.__THREE = THREE;
