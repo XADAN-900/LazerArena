@@ -90,13 +90,18 @@ class _MenuScreenState extends State<MenuScreen> {
                   // Düğmeler
                   Expanded(
                     flex: 4,
-                    child: SingleChildScrollView(
-                      child: Column(
+                    child: LayoutBuilder(
+                      builder: (ctx, cons) => FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: SizedBox(
+                          width: cons.maxWidth,
+                          child: Column(
+                        mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           NeonButton(
                             label: 'ODA KUR',
-                            subtitle: 'Arkadaşlarınla aynı Wi-Fi\'da savaş',
+                            subtitle: 'Kod oluştur, arkadaşların internetten katılsın',
                             icon: Icons.wifi_tethering,
                             big: true,
                             color: AppColors.red,
@@ -105,7 +110,7 @@ class _MenuScreenState extends State<MenuScreen> {
                           const SizedBox(height: 8),
                           NeonButton(
                             label: 'ODAYA KATIL',
-                            subtitle: 'Ağdaki odayı bul veya IP gir',
+                            subtitle: 'Arkadaşının oda kodunu yaz',
                             icon: Icons.login,
                             big: true,
                             onTap: () => _go(const LobbyScreen(host: false)),
@@ -132,7 +137,7 @@ class _MenuScreenState extends State<MenuScreen> {
                             children: [
                               Expanded(
                                 child: NeonButton(
-                                  label: 'NASIL OYNANIR',
+                                  label: 'NASIL',
                                   icon: Icons.help_outline,
                                   color: AppColors.yellow,
                                   onTap: _openHelp,
@@ -150,6 +155,8 @@ class _MenuScreenState extends State<MenuScreen> {
                             ],
                           ),
                         ],
+                      ),
+                        ),
                       ),
                     ),
                   ),
@@ -277,7 +284,7 @@ class _MenuScreenState extends State<MenuScreen> {
           child: SingleChildScrollView(
             child: Text(
               '1) Birbirinize 300 m yakında olun. İnternet (mobil veri) yeter, ortak Wi-Fi gerekmez.\n\n'
-              '2) Bir kişi "ODA KUR"a bassın ve ekrandaki ODA KODU\'nu arkadaşlarına söylesin. Diğerleri "ODAYA KATIL"da kodu yazsın (aynı Wi-Fi\'daysanız oda listede de çıkar).\n\n'
+              '2) Bir kişi "ODA KUR"a bassın ve ekrandaki ODA KODU\'nu arkadaşlarına söylesin. Diğerleri "ODAYA KATIL"da kodu yazsın.\n\n'
               '3) Her oyuncu kendi rengini seçsin ve mümkünse o renkte tişört/yelek giysin. 2 kişilik düelloda buna gerek yok.\n\n'
               '4) Telefonu yatay tut. Kamera rakibini algılayınca etrafında çerçeve çıkar; nişangah kırmızıya dönünce ateş et!\n\n'
               '5) Kafaya isabet daha çok hasar verir. Canın biterse birkaç saniye sonra yeniden doğarsın.\n\n'

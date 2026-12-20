@@ -37,7 +37,7 @@ def background():
 
 def reticle(c, col, glow=True, mono=False):
     cx = cy = S / 2
-    R = S * 0.235
+    R = S * 0.150
 
     def draw(width, alpha):
         c.set_source_rgba(col[0], col[1], col[2], alpha)
@@ -53,29 +53,29 @@ def reticle(c, col, glow=True, mono=False):
         for k in range(4):
             a = math.radians(90 * k)
             x0, y0 = cx + math.cos(a) * R * 0.38, cy + math.sin(a) * R * 0.38
-            x1, y1 = cx + math.cos(a) * R * 1.32, cy + math.sin(a) * R * 1.32
+            x1, y1 = cx + math.cos(a) * R * 1.62, cy + math.sin(a) * R * 1.62
             c.move_to(x0, y0); c.line_to(x1, y1); c.stroke()
         # AR vizör köşeleri
-        L = S * 0.075; B = S * 0.285
+        L = S * 0.055; B = S * 0.205
         for sx in (-1, 1):
             for sy in (-1, 1):
                 px, py = cx + sx * B, cy + sy * B
                 c.move_to(px, py - sy * L); c.line_to(px, py); c.line_to(px - sx * L, py); c.stroke()
 
     if glow and not mono:
-        for w, a in ((60, 0.06), (46, 0.09), (34, 0.14)):
+        for w, a in ((70, 0.06), (54, 0.09), (42, 0.14)):
             draw(w, a)
-    draw(24, 1.0)
+    draw(30, 1.0)
     # merkez nokta
     if mono:
         c.set_source_rgba(1, 1, 1, 1)
-        c.arc(cx, cy, S * 0.045, 0, 2 * math.pi); c.fill()
+        c.arc(cx, cy, S * 0.04, 0, 2 * math.pi); c.fill()
     else:
-        rg = cairo.RadialGradient(cx - 8, cy - 8, 2, cx, cy, S * 0.055)
+        rg = cairo.RadialGradient(cx - 8, cy - 8, 2, cx, cy, S * 0.046)
         rg.add_color_stop_rgb(0, 1, 0.85, 0.6)
         rg.add_color_stop_rgb(0.35, *HOT)
         rg.add_color_stop_rgb(1, 0.75, 0.18, 0.05)
-        c.set_source(rg); c.arc(cx, cy, S * 0.05, 0, 2 * math.pi); c.fill()
+        c.set_source(rg); c.arc(cx, cy, S * 0.042, 0, 2 * math.pi); c.fill()
 
 
 def foreground(mono=False):

@@ -161,3 +161,52 @@ enum HitKind { miss, body, head }
 const List<String> weaponCategories = <String>['TABANCA', 'TÜFEK', 'TÜFEK', 'POMPALI', 'NİŞANCI'];
 
 const List<int> weaponPrices = <int>[0, 400, 800, 1300, 2000];
+
+/// Silah kaplamaları (skin): görsele renk uygular. Ücretlidir.
+class WeaponSkin {
+  const WeaponSkin(this.name, this.price, this.tint, this.mix);
+  final String name;
+  final int price;
+  final Color? tint; // null = orijinal
+  final double mix; // 0..1
+}
+
+const List<WeaponSkin> weaponSkins = <WeaponSkin>[
+  WeaponSkin('STANDART', 0, null, 0),
+  WeaponSkin('ORMAN', 250, Color(0xFF7BB343), 0.75),
+  WeaponSkin('GECE MAVİSİ', 350, Color(0xFF2BB8FF), 0.8),
+  WeaponSkin('KIZIL ALEV', 450, Color(0xFFFF3B30), 0.8),
+  WeaponSkin('NEON MOR', 500, Color(0xFFB24BFF), 0.8),
+  WeaponSkin('ALTIN', 800, Color(0xFFFFC83D), 0.88),
+];
+
+/// Seçili skine göre renk filtresi (null = filtre yok).
+ColorFilter? skinFilter(int idx) {
+  if (idx <= 0 || idx >= weaponSkins.length) return null;
+  final k = weaponSkins[idx];
+  final c = k.tint!;
+  final m = k.mix;
+  const g = 1.75;
+  final r = c.red / 255, gr = c.green / 255, b = c.blue / 255;
+  List<double> line(double tone, int ch) {
+    final lr = 0.299 * m * tone * g, lg = 0.587 * m * tone * g, lb = 0.114 * m * tone * g;
+    return <double>[
+      (ch == 0 ? 1 - m : 0) + lr,
+      (ch == 1 ? 1 - m : 0) + lg,
+      (ch == 2 ? 1 - m : 0) + lb,
+    ];
+  }
+  final a = line(r, 0), bb = line(gr, 1), cc = line(b, 2);
+  return ColorFilter.matrix(<double>[
+    a[0], a[1], a[2], 0, 0,
+    bb[0], bb[1], bb[2], 0, 0,
+    cc[0], cc[1], cc[2], 0, 0,
+    0, 0, 0, 1, 0,
+  ]);
+}
+
+/// Tüketilebilir ekipmanlar.
+const int fragPrice = 150;
+const int flashPrice = 100;
+const int medkitPrice = 120;
+const int gearMax = 5;

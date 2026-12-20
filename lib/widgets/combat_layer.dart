@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../audio.dart';
+import '../settings.dart';
 import '../theme.dart';
 import '../weapons.dart';
 
@@ -326,7 +327,10 @@ class CombatLayerState extends State<CombatLayer> with TickerProviderStateMixin 
                         child: Transform.rotate(
                           angle: rot,
                           alignment: const Alignment(0.6, 0.8),
-                          child: Image.asset(w.image, fit: BoxFit.contain, filterQuality: FilterQuality.medium),
+                          child: ColorFiltered(
+                            colorFilter: skinFilter(GameSettings.I.skin) ?? const ColorFilter.mode(Colors.transparent, BlendMode.dst),
+                            child: Image.asset(w.image, fit: BoxFit.contain, filterQuality: FilterQuality.medium),
+                          ),
                         ),
                       ),
                       if (flashOn)

@@ -106,6 +106,7 @@ class NetGame extends ChangeNotifier {
 
   /// Son bitmiş maçtan kazandığım para (host hesaplar).
   int lastReward = 0;
+  int _creditedLive = 0;
   GameRules rules = GameRules();
   final Map<int, NetPlayer> players = {};
 
@@ -377,15 +378,23 @@ class NetGame extends ChangeNotifier {
         m['from'] = senderId;
         // Sunucu (kurucu) tarafı doğrulama: hasar, kullanılan silahın üst sınırını aşamaz.
         final w = weapons[shooter.weapon];
-        final head = m['head'] == true;
-        final maxDmg = (w.damage * (head ? w.headMultiplier : 1.0)).ceil() + 1;
+        final frag = m['g'] == 'frag';
+        final head = !frag && m['head'] == true;
+        final maxDmg = frag ? 60 : (w.damage * (head ? w.headMultiplier : 1.0)).ceil() + 1;
         final dmg = _int(m['dmg']).clamp(1, maxDmg).toInt();
         m['dmg'] = dmg;
         final now = DateTime.now();
         if (now.difference(shooter.lastReward).inMilliseconds >= 90) {
           shooter.lastReward = now;
           shooter.earned += head ? 15 : 10;
+          _earnLive(shooter);
         }
+        _broadcast(m);
+        return;
+      case 'flash':
+        if (!inGame) return;
+        m['from'] = senderId;
+        m['sec'] = _int(m['sec'], 3).clamp(1, 3).toInt();
         _broadcast(m);
         return;
       case 'respawn':
@@ -405,6 +414,7 @@ class NetGame extends ChangeNotifier {
           if (!teamKill) {
             kp.kills++;
             kp.earned += 150;
+            _earnLive(kp);
           }
         }
         _broadcast(m);
@@ -445,6 +455,7 @@ class NetGame extends ChangeNotifier {
       p.deaths = 0;
       p.earned = 0;
     }
+    _creditedLive = 0;
     const countdown = 5;
     _broadcast({
       't': 'start',
@@ -512,10 +523,26 @@ class NetGame extends ChangeNotifier {
     }
     final v = _int(rewards['$myId']);
     lastReward = v;
-    if (v > 0) {
-      GameSettings.I.money += v;
+    final rest = v - _creditedLive;
+    _creditedLive = 0;
+    if (rest > 0) {
+      GameSettings.I.money += rest;
       GameSettings.I.save();
     }
+  }
+
+  /// Kazanç anında bakiyeye işlenir (maç içi satın almak için). Host hesaplar.
+  void _earnLive(NetPlayer p) {
+    _broadcast({'t': 'earn', 'id': p.id, 'v': p.earned});
+    _applyEarn(p.id, p.earned);
+  }
+
+  void _applyEarn(int id, int total) {
+    if (id != myId || total <= _creditedLive) return;
+    GameSettings.I.money += total - _creditedLive;
+    _creditedLive = total;
+    GameSettings.I.save();
+    notifyListeners();
   }
 
   List<Map<String, dynamic>> _playersJson() => [for (final p in players.values) p.toJson()];
@@ -665,6 +692,7 @@ class NetGame extends ChangeNotifier {
         break;
       case 'start':
         inGame = true;
+        _creditedLive = 0;
         _readPlayers(m['players']);
         final r = m['rules'];
         if (r is Map) rules = GameRules.fromJson(Map<String, dynamic>.from(r));
@@ -674,6 +702,9 @@ class NetGame extends ChangeNotifier {
         _readPlayers(m['players']);
         notifyListeners();
         break;
+      case 'earn':
+        _applyEarn(_int(m['id'], -1), _int(m['v']));
+        return;
       case 'end':
         inGame = false;
         _readPlayers(m['players']);

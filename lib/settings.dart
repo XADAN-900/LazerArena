@@ -24,6 +24,11 @@ class GameSettings {
   // Kalıcı ekonomi
   int money = 500;
   List<int> owned = <int>[0];
+  int skin = 0;
+  List<int> ownedSkins = <int>[0];
+  int frag = 0;
+  int flash = 0;
+  int medkit = 0;
 
   SharedPreferences? _prefs;
 
@@ -45,6 +50,13 @@ class GameSettings {
       volMusic = p.getDouble('volMusic') ?? 0.5;
       money = p.getInt('money') ?? 500;
       owned = (p.getStringList('owned') ?? <String>['0']).map((e) => int.tryParse(e) ?? 0).toList();
+      skin = p.getInt('skin') ?? 0;
+      ownedSkins = (p.getStringList('ownedSkins') ?? <String>['0']).map((e) => int.tryParse(e) ?? 0).toList();
+      if (!ownedSkins.contains(0)) ownedSkins.add(0);
+      if (!ownedSkins.contains(skin)) skin = 0;
+      frag = p.getInt('frag') ?? 0;
+      flash = p.getInt('flash') ?? 0;
+      medkit = p.getInt('medkit') ?? 0;
       if (!owned.contains(0)) owned.add(0);
       if (!owned.contains(weaponIndex)) weaponIndex = 0;
       if (!p.containsKey('name')) await save();
@@ -69,6 +81,11 @@ class GameSettings {
     await p.setDouble('volUi', volUi);
     await p.setDouble('volMusic', volMusic);
     await p.setInt('money', money);
+    await p.setInt('skin', skin);
+    await p.setStringList('ownedSkins', ownedSkins.map((e) => e.toString()).toList());
+    await p.setInt('frag', frag);
+    await p.setInt('flash', flash);
+    await p.setInt('medkit', medkit);
     await p.setStringList('owned', owned.map((e) => e.toString()).toList());
   }
 }

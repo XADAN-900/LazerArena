@@ -11,6 +11,7 @@ import '../settings.dart';
 import '../theme.dart';
 import '../vision.dart';
 import '../weapons.dart';
+import 'shop_screen.dart';
 import '../widgets/combat_layer.dart';
 import '../widgets/common.dart';
 
@@ -49,6 +50,8 @@ class _BattleScreenState extends State<BattleScreen> with WidgetsBindingObserver
 
   final Set<int> _owned = GameSettings.I.owned.toSet();
   late int _weaponIndex = _owned.contains(GameSettings.I.weaponIndex) ? GameSettings.I.weaponIndex : 0;
+  double _flashLeft = 0;
+  Timer? _flashTimer;
   double _hp = 100;
   bool _alive = true;
   DateTime? _respawnAt;
@@ -93,6 +96,7 @@ class _BattleScreenState extends State<BattleScreen> with WidgetsBindingObserver
     net.removeListener(_onNet);
     _clock?.cancel();
     _bannerTimer?.cancel();
+    _flashTimer?.cancel();
     final cam = _cam;
     _cam = null;
     _tracker.close();
@@ -226,7 +230,14 @@ class _BattleScreenState extends State<BattleScreen> with WidgetsBindingObserver
         if (DateTime.now().isBefore(_protectedUntil)) return;
         final from = (m['from'] as num?)?.toInt() ?? -1;
         final dmg = (m['dmg'] as num?)?.toDouble() ?? 10;
+        if (m['g'] == 'frag') Sfx.I.play('explosion', volume: 0.8);
         _takeDamage(dmg, from, m['head'] == true);
+        break;
+      case 'flash':
+        final ft = (m['to'] as num?)?.toInt() ?? -1;
+        if (ft != me || !_canPlay) return;
+        if (DateTime.now().isBefore(_protectedUntil)) return;
+        _flashMe(((m['sec'] as num?)?.toDouble() ?? 3).clamp(1, 3).toDouble());
         break;
       case 'dead':
         final victim = (m['id'] as num?)?.toInt() ?? -1;
@@ -394,6 +405,190 @@ class _BattleScreenState extends State<BattleScreen> with WidgetsBindingObserver
   }
 
 
+
+  // ------------------------------------------------------------ ekipman
+
+  void _flashMe(double sec) {
+    Sfx.I.play('flash_bang');
+    Haptics.heavy();
+    _flashTimer?.cancel();
+    setState(() => _flashLeft = sec);
+    _flashTimer = Timer.periodic(const Duration(milliseconds: 80), (t) {
+      if (!mounted) {
+        t.cancel();
+        return;
+      }
+      setState(() => _flashLeft = (_flashLeft - 0.08).clamp(0.0, 9.0).toDouble());
+      if (_flashLeft <= 0) t.cancel();
+    });
+  }
+
+  /// Görüşteki (kamerada algılanan) rakip oyuncular.
+  List<NetPlayer> _visibleEnemies() {
+    final out = <int, NetPlayer>{};
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (now - _tracker.lastUpdateMs > 700) return [];
+    final me = net.me;
+    for (final b in _tracker.bodies) {
+      final t = _identify(b);
+      if (t == null || t.id == net.myId) continue;
+      if (net.rules.teams && me != null && t.team == me.team) continue;
+      out[t.id] = t;
+    }
+    return out.values.toList();
+  }
+
+  bool _gearReady() {
+    if (!_canPlay) return false;
+    if (net.players.length < 2) {
+      _hint('Ekipman online maçta kullanılır');
+      return false;
+    }
+    return true;
+  }
+
+  void _throwFrag() {
+    if (!_gearReady()) return;
+    final s = GameSettings.I;
+    if (s.frag <= 0) {
+      Sfx.I.play('deny');
+      _hint('El bombası yok. MAĞAZA\'dan al');
+      return;
+    }
+    final targets = _visibleEnemies();
+    if (targets.isEmpty) {
+      _hint('Görüşünde düşman yok');
+      return;
+    }
+    s.frag--;
+    s.save();
+    setState(() {});
+    Sfx.I.play('throw');
+    Haptics.medium();
+    Future.delayed(const Duration(milliseconds: 1500), () {
+      if (!mounted || !_canPlay) return;
+      Sfx.I.play('explosion', volume: 0.9);
+      Haptics.heavy();
+      for (final t in targets) {
+        net.send({'t': 'hit', 'from': net.myId, 'to': t.id, 'dmg': 45, 'head': false, 'g': 'frag'});
+      }
+      _showBanner('BOMBA PATLADI  x${targets.length}', AppColors.red);
+    });
+  }
+
+  void _throwFlash() {
+    if (!_gearReady()) return;
+    final s = GameSettings.I;
+    if (s.flash <= 0) {
+      Sfx.I.play('deny');
+      _hint('Flaş bombası yok. MAĞAZA\'dan al');
+      return;
+    }
+    final targets = _visibleEnemies();
+    if (targets.isEmpty) {
+      _hint('Görüşünde düşman yok');
+      return;
+    }
+    s.flash--;
+    s.save();
+    setState(() {});
+    Sfx.I.play('throw');
+    Future.delayed(const Duration(milliseconds: 700), () {
+      if (!mounted || !_canPlay) return;
+      Sfx.I.play('flash_bang', volume: 0.7);
+      for (final t in targets) {
+        net.send({'t': 'flash', 'from': net.myId, 'to': t.id, 'sec': 3});
+      }
+      _showBanner('FLAŞ ATILDI  x${targets.length}', AppColors.yellow);
+    });
+  }
+
+  void _useMedkit() {
+    final s = GameSettings.I;
+    if (!_canPlay) return;
+    if (s.medkit <= 0) {
+      Sfx.I.play('deny');
+      _hint('Can paketi yok. MAĞAZA\'dan al');
+      return;
+    }
+    if (_hp >= 100) {
+      _hint('Canın zaten dolu');
+      return;
+    }
+    s.medkit--;
+    s.save();
+    Sfx.I.play('medkit');
+    Haptics.medium();
+    setState(() => _hp = (_hp + 50).clamp(0.0, 100.0).toDouble());
+    _showBanner('+50 CAN', AppColors.green);
+  }
+
+  Widget _gearBtn(IconData icon, Color color, int count, VoidCallback onTap, {bool badge = true}) {
+    return GestureDetector(
+      onTap: onTap,
+      child: SizedBox(
+        width: 44,
+        height: 44,
+        child: Stack(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppColors.panel,
+                border: Border.all(color: count > 0 || !badge ? color : Colors.white24, width: 1.6),
+              ),
+              child: Icon(icon, color: count > 0 || !badge ? color : Colors.white38, size: 22),
+            ),
+            if (badge)
+              Positioned(
+                right: 0,
+                bottom: 0,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                  decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(8), border: Border.all(color: color, width: 1)),
+                  child: Text('$count', style: hud(10, color: color)),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _gearBar() {
+    final s = GameSettings.I;
+    return Positioned(
+      left: 10,
+      top: 62,
+      child: Row(
+        children: [
+          _gearBtn(Icons.circle, AppColors.red, s.frag, _throwFrag),
+          const SizedBox(width: 6),
+          _gearBtn(Icons.flash_on, Colors.white, s.flash, _throwFlash),
+          const SizedBox(width: 6),
+          _gearBtn(Icons.medical_services, AppColors.green, s.medkit, _useMedkit),
+          const SizedBox(width: 6),
+          _gearBtn(Icons.shopping_cart, AppColors.yellow, 0, () async {
+            await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ShopScreen(inMatch: true)));
+            if (!mounted) return;
+            setState(() {
+              _owned
+                ..clear()
+                ..addAll(GameSettings.I.owned);
+              final wi = GameSettings.I.weaponIndex;
+              if (_owned.contains(wi) && wi != _weaponIndex) {
+                _weaponIndex = wi;
+                net.updateProfile(weapon: wi);
+              }
+            });
+          }, badge: false),
+        ],
+      ),
+    );
+  }
+
   // ------------------------------------------------------------ exit
 
   Future<void> _confirmExit() async {
@@ -463,6 +658,9 @@ class _BattleScreenState extends State<BattleScreen> with WidgetsBindingObserver
                 onSwitchWeapon: _switchWeapon,
               ),
               _topBar(),
+              _gearBar(),
+              if (_flashLeft > 0)
+                IgnorePointer(child: Container(color: Colors.white.withOpacity((_flashLeft / 1.2).clamp(0.0, 1.0).toDouble()))),
               if (_camError != null) _cameraErrorPanel(),
               if (!_started && !_ended) _countdownOverlay(),
               if (!_alive && !_ended) _deadOverlay(),

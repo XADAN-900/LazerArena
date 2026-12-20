@@ -43,6 +43,9 @@ class Sfx {
     'win': 1,
     'buy': 1,
     'deny': 1,
+    'throw': 2,
+    'flash_bang': 2,
+    'medkit': 1,
   };
 
   static const Set<String> _uiNames = {'ui', 'beep', 'go', 'respawn', 'reward', 'win', 'buy', 'deny'};

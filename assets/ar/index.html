@@ -7,7 +7,8 @@
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:none}
   html,body{margin:0;height:100%;overflow:hidden;background:#0b0e12;font-family:Rajdhani,Roboto,Arial,sans-serif;color:#fff}
-  #cam{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;background:linear-gradient(#5d7f9a,#8fa58a 55%,#59644f)}
+  #cam{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;background:#0b0e12;opacity:0;transition:opacity .35s}
+  #cam::-webkit-media-controls,#cam::-webkit-media-controls-panel,#cam::-webkit-media-controls-overlay-play-button,#cam::-webkit-media-controls-start-playback-button,#cam::-webkit-media-controls-enclosure{display:none!important;opacity:0!important;-webkit-appearance:none}
   #gl{position:fixed;inset:0;width:100%;height:100%}
   .hud{position:fixed;pointer-events:none;text-shadow:0 1px 4px #000,0 0 8px #000}
   #top{top:calc(8px + env(safe-area-inset-top));left:62px;display:flex;flex-direction:column;gap:4px}
@@ -50,7 +51,7 @@
 </style>
 </head>
 <body>
-<video id="cam" autoplay playsinline muted></video>
+<video id="cam" autoplay playsinline muted disablepictureinpicture controlslist="nodownload nofullscreen noplaybackrate noremoteplayback" poster="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="></video>
 <canvas id="gl"></canvas>
 
 <div class="hud" id="vig"></div>

@@ -766,7 +766,12 @@ function frame() {
   try {
     await Promise.all([loadSfx(['shot_pistol', 'shot_rifle', 'shot_sniper', 'reload_pistol', 'reload_rifle', 'reload_sniper', 'hit', 'kill', 'damage', 'death', 'empty', 'go', 'respawn', 'explosion', 'beep']),
       ...['AK47', 'M4A1', 'Luger', 'Shotgun', 'Sniper'].map(loadModel)]);
-    S.ammo = WEAPONS.map((w) => w.mag); S.res = WEAPONS.map((w) => w.mag * 3); buildViewmodel(); hud(); startCamera(); $('load').style.display = 'none'; frame(); calibUntil = performance.now() + 1500; banner('TELEFONU SABİT TUT...'); setTimeout(spawnWave, 1600); toFlutter('ready');
+    S.ammo = WEAPONS.map((w) => w.mag); S.res = WEAPONS.map((w) => w.mag * 3); buildViewmodel(); hud(); startCamera(); frame(); toFlutter('ready');
+    // Kamera görüntüsü gelene kadar yükleme perdesi açık kalır (ilk saniyelerdeki bozuk/video simgeli görüntüyü gizler)
+    let loadHidden = false;
+    const hideLoad = () => { if (loadHidden) return; loadHidden = true; $('load').style.display = 'none'; $('cam').style.opacity = 1; calibUntil = performance.now() + 1500; banner('TELEFONU SABİT TUT...'); setTimeout(spawnWave, 1600); };
+    $('cam').addEventListener('playing', () => setTimeout(hideLoad, 350));
+    setTimeout(hideLoad, 7000);
   } catch (e) { $('ltxt').textContent = 'HATA: ' + e; console.error(e); toFlutter('error:' + e); }
 })();
 window.__S = S; window.__cam = camera; window.__THREE = THREE;
