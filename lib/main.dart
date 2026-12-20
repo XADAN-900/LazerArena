@@ -75,7 +75,7 @@ class _SmokeBattleState extends State<_SmokeBattle> {
     super.initState();
     () async {
       try {
-        await NetGame.I.host('Test', 0);
+        await NetGame.I.host('Test', 0, online: false);
         NetGame.I.startGame();
       } catch (e) {
         debugPrint('SMOKE host error: $e');

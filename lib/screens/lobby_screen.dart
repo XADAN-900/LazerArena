@@ -25,6 +25,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
   final NetGame net = NetGame.I;
   final RoomScanner _scanner = RoomScanner();
   final TextEditingController _ip = TextEditingController(text: GameSettings.I.lastIp);
+  final TextEditingController _code = TextEditingController();
   StreamSubscription<Map<String, dynamic>>? _sub;
 
   List<String> _myIps = [];
@@ -50,6 +51,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
     _sub?.cancel();
     _scanner.stop();
     _ip.dispose();
+    _code.dispose();
     net.leave();
     super.dispose();
   }
@@ -109,8 +111,30 @@ class _LobbyScreenState extends State<LobbyScreen> {
     if (mounted) setState(() => _busy = false);
   }
 
+  Future<void> _joinCode(String code) async {
+    code = code.trim();
+    if (code.isEmpty) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final mine = await Geo.current();
+      await net.joinCode(code, GameSettings.I.name, GameSettings.I.colorIndex, geo: mine);
+      _scanner.stop();
+      Sfx.I.play('respawn', volume: 0.6);
+    } catch (e) {
+      _error = e.toString();
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
   void _onEvent(Map<String, dynamic> m) {
     if (!mounted) return;
+    if (m['t'] == 'toofar') {
+      setState(() => _error = '⚠ ${m['name']} odadan çok uzakta (~${m['d']} m) ve katılmaya çalıştı, engellendi.');
+      return;
+    }
     if (m['t'] == 'start' && !_inBattle) {
       _inBattle = true;
       final c = (m['countdown'] as num?)?.toInt() ?? 5;
@@ -146,7 +170,19 @@ class _LobbyScreenState extends State<LobbyScreen> {
                       ),
                       Text(widget.host ? 'ODA KUR' : 'ODAYA KATIL', style: hud(22, color: AppColors.neon)),
                       const Spacer(),
-                      if (widget.host && _myIps.isNotEmpty)
+                      if (widget.host && net.roomCode != null)
+                        GlassPanel(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          child: Text(
+                            net.relayState == 'ok'
+                                ? 'ODA KODU: ${net.roomCode}'
+                                : (net.relayState == 'fail'
+                                    ? 'İNTERNET YOK  ·  ${_myIps.isNotEmpty ? _myIps.first : ''}'
+                                    : 'ODA KODU: ${net.roomCode}  (bağlanıyor...)'),
+                            style: hud(15, color: net.relayState == 'fail' ? AppColors.red : AppColors.green),
+                          ),
+                        )
+                      else if (widget.host && _myIps.isNotEmpty)
                         GlassPanel(
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                           child: Text('ODA IP: ${_myIps.join('  /  ')}', style: hud(13, color: AppColors.yellow)),
@@ -205,7 +241,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
                       if (rooms.isEmpty) {
                         return Center(
                           child: Text(
-                            'Oda aranıyor...\nArkadaşın "ODA KUR"a bassın ve aynı Wi-Fi\'a (veya onun hotspot\'una) bağlanın.',
+                            'Aynı Wi-Fi\'daki odalar burada çıkar.\nMobil veride oynuyorsanız sağdaki ODA KODU ile katılın.',
                             textAlign: TextAlign.center,
                             style: hud(12, color: AppColors.dim, weight: FontWeight.w500, spacing: 0.3),
                           ),
@@ -234,13 +270,28 @@ class _LobbyScreenState extends State<LobbyScreen> {
         ),
         const SizedBox(width: 14),
         SizedBox(
-          width: 300,
+          width: 320,
           child: GlassPanel(
             child: SingleChildScrollView(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('IP İLE BAĞLAN', style: hud(15)),
+                  Text('ODA KODU İLE KATIL', style: hud(15, color: AppColors.green)),
+                  const SizedBox(height: 4),
+                  Text('Mobil veri / farklı Wi-Fi olur. Arkadaşının ekranındaki kodu yaz.',
+                      style: hud(11, color: AppColors.dim, weight: FontWeight.w500, spacing: 0.3)),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _code,
+                    textCapitalization: TextCapitalization.characters,
+                    style: hud(20, weight: FontWeight.w700, spacing: 3),
+                    decoration: const InputDecoration(hintText: 'K7M2P', isDense: true),
+                    onSubmitted: _joinCode,
+                  ),
+                  const SizedBox(height: 10),
+                  NeonButton(label: 'KODLA KATIL', icon: Icons.public, onTap: () => _joinCode(_code.text)),
+                  const SizedBox(height: 18),
+                  Text('IP İLE BAĞLAN (aynı Wi-Fi)', style: hud(15)),
                   const SizedBox(height: 4),
                   Text('Oda bulunamazsa kurucunun ekranındaki IP\'yi yaz.',
                       style: hud(11, color: AppColors.dim, weight: FontWeight.w500, spacing: 0.3)),

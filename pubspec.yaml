@@ -16,6 +16,7 @@ dependencies:
   shared_preferences: ^2.2.0
   wakelock_plus: '>=1.2.0 <2.0.0'
   geolocator: ^13.0.1
+  mqtt_client: ^10.5.0
   webview_flutter: ^4.9.0
   webview_flutter_android: ^4.0.0
 

@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
 import 'geo.dart';
+import 'relay.dart';
 
 const int kTcpPort = 47800;
 const int kUdpPort = 47801;
@@ -104,6 +106,22 @@ class NetGame extends ChangeNotifier {
   Timer? _gameTimer;
   List<String> _broadcastTargets = ['255.255.255.255'];
 
+  // ---- internet rölesi (mobil veri)
+  Relay? _relay;
+  String? roomCode;
+  String relayState = 'off'; // off | connecting | ok | fail
+  String _key = '';
+  bool _viaRelay = false;
+  bool _welcomed = false;
+  final Map<int, String> _relayKeys = {};
+  final Map<String, int> _relayIds = {};
+  final Map<int, DateTime> _relaySeen = {};
+  Timer? _relayTimer;
+  DateTime _hostSeen = DateTime.now();
+
+  static const String _alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  String get _base => 'blacksite1/r/$roomCode';
+
   final StreamController<Map<String, dynamic>> _events = StreamController<Map<String, dynamic>>.broadcast();
   Stream<Map<String, dynamic>> get events => _events.stream;
 
@@ -134,7 +152,7 @@ class NetGame extends ChangeNotifier {
 
   // ---------------------------------------------------------------- HOST --
 
-  Future<void> host(String name, int color) async {
+  Future<void> host(String name, int color, {bool online = true}) async {
     await leave();
     final server = await ServerSocket.bind(InternetAddress.anyIPv4, kTcpPort, shared: true);
     _server = server;
@@ -160,7 +178,95 @@ class NetGame extends ChangeNotifier {
       _udp = udp;
       _beacon = Timer.periodic(const Duration(seconds: 1), (_) => _sendBeacon());
     } catch (_) {}
+    if (online) _startRelayHost();
     notifyListeners();
+  }
+
+  void _startRelayHost() {
+    final r = Random();
+    roomCode = List.generate(5, (_) => _alphabet[r.nextInt(_alphabet.length)]).join();
+    relayState = 'connecting';
+    final relay = Relay(_onRelayMsg);
+    _relay = relay;
+    _relayKeys.clear();
+    _relayIds.clear();
+    _relaySeen.clear();
+    relay.connect(['$_base/up']).then((ok) {
+      if (!identical(_relay, relay) || !active) return;
+      relayState = ok ? 'ok' : 'fail';
+      if (ok) {
+        _relayTimer?.cancel();
+        _relayTimer = Timer.periodic(const Duration(seconds: 5), (_) => _relayTick());
+      }
+      notifyListeners();
+    });
+    notifyListeners();
+  }
+
+  void _relayTick() {
+    final relay = _relay;
+    if (relay == null) return;
+    relay.publish('$_base/dn', {'t': 'hb'});
+    final now = DateTime.now();
+    for (final id in _relaySeen.keys.toList()) {
+      if (now.difference(_relaySeen[id]!).inSeconds > 25) _dropClient(id);
+    }
+  }
+
+  void _onRelayMsg(String topic, Map<String, dynamic> m) {
+    if (!isHost || !active || !topic.endsWith('/up')) return;
+    final k = (m['k'] ?? '').toString();
+    if (k.isEmpty) return;
+    if (m['t'] == 'join') {
+      final known = _relayIds[k];
+      if (known != null) {
+        _relaySeen[known] = DateTime.now();
+        _relay?.publish('$_base/p/$k', {'t': 'welcome', 'id': known});
+        return;
+      }
+      final why = _checkJoin(m);
+      if (why != null) {
+        _relay?.publish('$_base/p/$k', {'t': 'reject', 'reason': why});
+        return;
+      }
+      final id = _nextId++;
+      players[id] = NetPlayer(id, (m['name'] ?? 'Oyuncu').toString(), _int(m['color']), _autoTeam());
+      _relayIds[k] = id;
+      _relayKeys[id] = k;
+      _relaySeen[id] = DateTime.now();
+      _relay?.publish('$_base/p/$k', {'t': 'welcome', 'id': id});
+      _broadcastLobby();
+      return;
+    }
+    final id = _relayIds[k];
+    if (id == null) return;
+    _relaySeen[id] = DateTime.now();
+    switch (m['t']) {
+      case 'ping':
+        return;
+      case 'leave':
+        _dropClient(id);
+        return;
+    }
+    m['id'] = id;
+    _hostProcess(m, id);
+  }
+
+  /// Katılma isteğini doğrular. Reddedilirse sebebini döner.
+  String? _checkJoin(Map<String, dynamic> m) {
+    if (m['p'] != kProto) return 'Farklı oyun sürümü';
+    final jl = m['lat'];
+    final jo = m['lon'];
+    if (myGeo != null && jl is num && jo is num) {
+      final d = Geo.meters(myGeo!, GeoPoint(jl.toDouble(), jo.toDouble()));
+      if (d > Geo.maxMeters) {
+        _emit({'t': 'toofar', 'name': (m['name'] ?? 'Biri').toString(), 'd': d.round()});
+        return 'Odaya çok uzaksın (~${d.round()} m). Oyuncular aynı yerde olmalı.';
+      }
+    }
+    if (inGame) return 'Oyun şu an devam ediyor';
+    if (players.length >= 6) return 'Oda dolu (en fazla 6 oyuncu)';
+    return null;
   }
 
   void _sendBeacon() {
@@ -202,28 +308,9 @@ class NetGame extends ChangeNotifier {
     _lines(s).listen((m) {
       if (id < 0) {
         if (m['t'] != 'join') return;
-        if (m['p'] != kProto) {
-          _write(s, {'t': 'reject', 'reason': 'Farklı oyun sürümü'});
-          s.destroy();
-          return;
-        }
-        final jl = m['lat'];
-        final jo = m['lon'];
-        if (myGeo != null && jl is num && jo is num) {
-          final d = Geo.meters(myGeo!, GeoPoint(jl.toDouble(), jo.toDouble()));
-          if (d > Geo.maxMeters) {
-            _write(s, {'t': 'reject', 'reason': 'Odaya çok uzaksın (~${d.round()} m). Oyuncular aynı yerde olmalı.'});
-            s.destroy();
-            return;
-          }
-        }
-        if (inGame) {
-          _write(s, {'t': 'reject', 'reason': 'Oyun şu an devam ediyor'});
-          s.destroy();
-          return;
-        }
-        if (players.length >= 6) {
-          _write(s, {'t': 'reject', 'reason': 'Oda dolu (en fazla 6 oyuncu)'});
+        final why = _checkJoin(m);
+        if (why != null) {
+          _write(s, {'t': 'reject', 'reason': why});
           s.destroy();
           return;
         }
@@ -244,6 +331,9 @@ class NetGame extends ChangeNotifier {
   }
 
   void _dropClient(int id) {
+    final k = _relayKeys.remove(id);
+    if (k != null) _relayIds.remove(k);
+    _relaySeen.remove(id);
     final s = _clients.remove(id);
     try {
       s?.destroy();
@@ -348,6 +438,7 @@ class NetGame extends ChangeNotifier {
     for (final s in _clients.values.toList()) {
       _write(s, m);
     }
+    if (roomCode != null) _relay?.publish('$_base/dn', m);
     _emit(m);
   }
 
@@ -380,6 +471,81 @@ class NetGame extends ChangeNotifier {
       await leave();
       rethrow;
     }
+  }
+
+  /// Oda koduyla internet (mobil veri) üzerinden katıl.
+  Future<void> joinCode(String code, String name, int color, {GeoPoint? geo}) async {
+    await leave();
+    code = code.trim().toUpperCase();
+    if (code.length < 4) throw 'Oda kodunu yaz';
+    final r = Random();
+    _key = List.generate(8, (_) => _alphabet[r.nextInt(_alphabet.length)]).join();
+    roomCode = code;
+    _viaRelay = true;
+    _welcomed = false;
+    active = true;
+    isHost = false;
+    inGame = false;
+    players.clear();
+    final welcome = Completer<void>();
+    final relay = Relay(
+      (topic, m) {
+        if (topic.endsWith('/p/$_key')) {
+          if (m['t'] == 'reject') {
+            if (!welcome.isCompleted) welcome.completeError((m['reason'] ?? 'Odaya girilemedi').toString());
+            return;
+          }
+          if (m['t'] == 'welcome' && !_welcomed) {
+            _welcomed = true;
+            _hostSeen = DateTime.now();
+            _clientProcess(m);
+            if (!welcome.isCompleted) welcome.complete();
+          }
+          return;
+        }
+        if (!_welcomed) return;
+        _hostSeen = DateTime.now();
+        if (m['t'] == 'hb') return;
+        _clientProcess(m);
+      },
+      onLost: _onHostLost,
+    );
+    _relay = relay;
+    final ok = await relay.connect(['$_base/dn', '$_base/p/$_key']);
+    if (!ok) {
+      await leave();
+      throw 'İnternete bağlanılamadı. Mobil veri / Wi-Fi açık mı?';
+    }
+    Map<String, dynamic> joinMsg() => {
+          't': 'join',
+          'p': kProto,
+          'k': _key,
+          'name': name,
+          'color': color,
+          if (geo != null) 'lat': geo.lat,
+          if (geo != null) 'lon': geo.lon,
+        };
+    relay.publish('$_base/up', joinMsg());
+    final retry = Timer.periodic(const Duration(seconds: 2), (_) {
+      if (!welcome.isCompleted) relay.publish('$_base/up', joinMsg());
+    });
+    try {
+      await welcome.future.timeout(const Duration(seconds: 9));
+    } on TimeoutException {
+      retry.cancel();
+      await leave();
+      throw 'Oda bulunamadı. Kod doğru mu, oda açık mı?';
+    } catch (e) {
+      retry.cancel();
+      await leave();
+      rethrow;
+    }
+    retry.cancel();
+    _relayTimer?.cancel();
+    _relayTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      _relay?.publish('$_base/up', {'t': 'ping', 'k': _key});
+      if (DateTime.now().difference(_hostSeen).inSeconds > 25) _onHostLost();
+    });
   }
 
   void _readPlayers(dynamic list) {
@@ -436,6 +602,9 @@ class NetGame extends ChangeNotifier {
       _sock?.destroy();
     } catch (_) {}
     _sock = null;
+    _relayTimer?.cancel();
+    _relay?.close();
+    _relay = null;
     _emit({'t': 'disconnected'});
     notifyListeners();
   }
@@ -449,8 +618,13 @@ class NetGame extends ChangeNotifier {
     if (isHost) {
       _hostProcess(m, myId);
     } else {
-      final s = _sock;
-      if (s != null) _write(s, m);
+      if (_viaRelay) {
+        m['k'] = _key;
+        _relay?.publish('$_base/up', m);
+      } else {
+        final s = _sock;
+        if (s != null) _write(s, m);
+      }
     }
   }
 
@@ -476,6 +650,26 @@ class NetGame extends ChangeNotifier {
     _beacon = null;
     _gameTimer?.cancel();
     _gameTimer = null;
+    _relayTimer?.cancel();
+    _relayTimer = null;
+    final relay = _relay;
+    if (relay != null) {
+      if (isHost) {
+        relay.publish('$_base/dn', {'t': 'bye'});
+      } else if (_viaRelay) {
+        relay.publish('$_base/up', {'t': 'leave', 'k': _key});
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      relay.close();
+    }
+    _relay = null;
+    roomCode = null;
+    relayState = 'off';
+    _viaRelay = false;
+    _welcomed = false;
+    _relayKeys.clear();
+    _relayIds.clear();
+    _relaySeen.clear();
     if (isHost) {
       final sockets = _clients.values.toList();
       _clients.clear();
