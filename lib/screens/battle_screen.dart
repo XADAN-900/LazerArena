@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../aim.dart';
 import '../audio.dart';
 import '../net.dart';
 import '../settings.dart';
@@ -47,6 +48,7 @@ class _BattleScreenState extends State<BattleScreen> with WidgetsBindingObserver
 
   StreamSubscription<Map<String, dynamic>>? _sub;
   Timer? _clock;
+  late final AimTracker _aim = AimTracker(net);
 
   final Set<int> _owned = GameSettings.I.owned.toSet();
   late int _weaponIndex = _owned.contains(GameSettings.I.weaponIndex) ? GameSettings.I.weaponIndex : 0;
@@ -80,6 +82,7 @@ class _BattleScreenState extends State<BattleScreen> with WidgetsBindingObserver
     _sub = net.events.listen(_onEvent);
     net.addListener(_onNet);
     _initCamera();
+    _aim.start();
     _clock = Timer.periodic(const Duration(seconds: 1), (_) => _tickClock());
     if (_count > 0) Sfx.I.play('beep');
     Sfx.I.stopLoop('music_loop');
@@ -95,6 +98,7 @@ class _BattleScreenState extends State<BattleScreen> with WidgetsBindingObserver
     _sub?.cancel();
     net.removeListener(_onNet);
     _clock?.cancel();
+    _aim.stop();
     _bannerTimer?.cancel();
     _flashTimer?.cancel();
     final cam = _cam;
@@ -362,6 +366,9 @@ class _BattleScreenState extends State<BattleScreen> with WidgetsBindingObserver
     final others = net.players.values.where((p) => p.id != net.myId).toList();
     if (others.isEmpty) return null;
     if (others.length == 1) return others.first;
+    // Önce konum + pusula: nişan yönünde kim duruyorsa o.
+    final byLoc = _aim.target(others);
+    if (byLoc != null) return byLoc;
     final colorKnown = body.hasColor && body.sat > 0.22 && body.val > 0.12;
     if (!colorKnown) {
       _hint('RENK TANINAMADI – rakibin tişörtü görünsün');
@@ -399,7 +406,6 @@ class _BattleScreenState extends State<BattleScreen> with WidgetsBindingObserver
     }
     setState(() => _weaponIndex = next);
     net.updateProfile(weapon: next);
-    Sfx.I.play('ui', volume: 0.6);
     _onZoom(false);
     Sfx.I.play('empty');
   }

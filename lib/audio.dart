@@ -78,10 +78,30 @@ class Sfx {
     return (v * s.volMaster * bus).clamp(0.0, 1.0).toDouble();
   }
 
+  final Map<String, int> _lastAt = {};
+  int _lastShotAt = 0;
+
+  /// Aynı sesin üst üste binmesini önleyen en kısa aralıklar (ms).
+  static const Map<String, int> _minGap = {'casing': 160, 'hit': 70, 'empty': 120, 'ui': 80, 'damage': 120};
+
   void play(String name, {double volume = 1.0, double pan = 0}) {
     if (!GameSettings.I.sound || !_active) return;
     final pool = _pools[name];
     if (pool == null || pool.isEmpty) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final gap = _minGap[name];
+    if (gap != null && now - (_lastAt[name] ?? 0) < gap) return;
+    // Silah sesi varken kovan/boş tık gibi küçük sesler araya girmesin.
+    if ((name == 'casing' || name == 'empty') && now - _lastShotAt < 120) return;
+    _lastAt[name] = now;
+    final isShot = name.startsWith('shot_');
+    if (isShot) {
+      _lastShotAt = now;
+      // Önceki atışın kuyruğunu kes: seri atışta çamur gibi birikmesin.
+      for (final q in pool) {
+        q.stop().catchError((Object _) {});
+      }
+    }
     final i = _next[name]! % pool.length;
     _next[name] = i + 1;
     final p = pool[i];
@@ -96,7 +116,7 @@ class Sfx {
 
   double _loopVol(String name) {
     final s = GameSettings.I;
-    final bus = name == 'music_loop' ? s.volMusic * 0.7 : s.volAmbient * 0.8;
+    final bus = name == 'music_loop' ? s.volMusic * 0.7 : s.volAmbient * 0.35;
     return (s.volMaster * bus).clamp(0.0, 1.0).toDouble();
   }
 

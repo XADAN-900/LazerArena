@@ -104,6 +104,21 @@ class NetGame extends ChangeNotifier {
   bool inGame = false;
   GeoPoint? myGeo;
 
+  /// Oyuncuların canlı konumları (nişan hesabı için) ve doğrulukları (metre).
+  final Map<int, GeoPoint> positions = {};
+  final Map<int, double> posAcc = {};
+  final Map<int, int> posAt = {};
+
+  void _storePos(Map<String, dynamic> m, int id) {
+    final la = m['lat'];
+    final lo = m['lon'];
+    if (id < 0 || la is! num || lo is! num) return;
+    positions[id] = GeoPoint(la.toDouble(), lo.toDouble());
+    final a = m['acc'];
+    posAcc[id] = a is num ? a.toDouble() : 8.0;
+    posAt[id] = DateTime.now().millisecondsSinceEpoch;
+  }
+
   /// Son bitmiş maçtan kazandığım para (host hesaplar).
   int lastReward = 0;
   int _creditedLive = 0;
@@ -361,6 +376,10 @@ class NetGame extends ChangeNotifier {
 
   void _hostProcess(Map<String, dynamic> m, int senderId) {
     switch (m['t']) {
+      case 'pos':
+        _storePos(m, senderId);
+        _broadcast(m);
+        return;
       case 'profile':
         final p = players[senderId];
         if (p == null) return;
@@ -702,6 +721,9 @@ class NetGame extends ChangeNotifier {
         _readPlayers(m['players']);
         notifyListeners();
         break;
+      case 'pos':
+        _storePos(m, _int(m['id'], -1));
+        return;
       case 'earn':
         _applyEarn(_int(m['id'], -1), _int(m['v']));
         return;

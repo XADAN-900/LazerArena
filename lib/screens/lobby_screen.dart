@@ -361,9 +361,14 @@ class _LobbyScreenState extends State<LobbyScreen> {
 
   Widget _weaponCard(int i) {
     final w = weapons[i];
-    final selected = GameSettings.I.weaponIndex == i;
+    final owned = GameSettings.I.owned.contains(i);
+    final selected = owned && GameSettings.I.weaponIndex == i;
     return GestureDetector(
       onTap: () {
+        if (!owned) {
+          Sfx.I.play('deny');
+          return;
+        }
         setState(() => GameSettings.I.weaponIndex = i);
         GameSettings.I.save();
         Sfx.I.play('empty');
@@ -378,7 +383,18 @@ class _LobbyScreenState extends State<LobbyScreen> {
         ),
         child: Column(
           children: [
-            SizedBox(height: 44, child: Image.asset(w.image, fit: BoxFit.contain)),
+            SizedBox(
+              height: 44,
+              child: owned
+                  ? Image.asset(w.image, fit: BoxFit.contain)
+                  : Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        Opacity(opacity: 0.25, child: Image.asset(w.image, fit: BoxFit.contain)),
+                        const Icon(Icons.lock, color: Colors.white70, size: 22),
+                      ],
+                    ),
+            ),
             Text(w.name, textAlign: TextAlign.center, style: hud(9, color: selected ? w.accent : Colors.white)),
             Text('Hasar ${w.damage} · Şarjör ${w.mag}', style: hud(8, color: AppColors.dim, weight: FontWeight.w500, spacing: 0.2)),
           ],
