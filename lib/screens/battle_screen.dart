@@ -333,7 +333,9 @@ class _BattleScreenState extends State<BattleScreen> with WidgetsBindingObserver
     DetectedBody? best;
     var kind = HitKind.miss;
     for (final b in _tracker.bodies) {
-      final k = b.hitTest(c, tolerance: 3);
+      // Hareket tahmini: tetik gecikmesi kadar ilerideki konuma göre test et.
+      final lead = b.vel * 0.12;
+      final k = b.shifted(lead).hitTest(c, tolerance: 3);
       if (k == HitKind.head) {
         best = b;
         kind = k;
@@ -366,9 +368,20 @@ class _BattleScreenState extends State<BattleScreen> with WidgetsBindingObserver
     final others = net.players.values.where((p) => p.id != net.myId).toList();
     if (others.isEmpty) return null;
     if (others.length == 1) return others.first;
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
     // Önce konum + pusula: nişan yönünde kim duruyorsa o.
     final byLoc = _aim.target(others);
-    if (byLoc != null) return byLoc;
+    if (byLoc != null) {
+      body.playerId = byLoc.id;
+      body.playerAt = nowMs;
+      return byLoc;
+    }
+    // İzlenen kişi az önce tanındıysa aynı oyuncu say.
+    final cached = body.playerId;
+    if (cached != null && nowMs - body.playerAt < 5000) {
+      final p = net.players[cached];
+      if (p != null && p.id != net.myId) return p;
+    }
     final colorKnown = body.hasColor && body.sat > 0.22 && body.val > 0.12;
     if (!colorKnown) {
       _hint('RENK TANINAMADI – rakibin tişörtü görünsün');
@@ -386,6 +399,10 @@ class _BattleScreenState extends State<BattleScreen> with WidgetsBindingObserver
     if (bestD > 50) {
       _hint('RENK EŞLEŞMEDİ');
       return null;
+    }
+    if (best != null) {
+      body.playerId = best.id;
+      body.playerAt = nowMs;
     }
     return best;
   }

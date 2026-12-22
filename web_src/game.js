@@ -361,7 +361,20 @@ const DIFF = Math.max(0, Math.min(2, Number(new URLSearchParams(location.search)
 // Zorluk: isabet, ateş sıklığı, can, hız, tepki (nişan alındığını algılayıp kaçma)
 const DP = [{ acc: 0.6, rate: 1.45, hp: 0.8, spd: 0.85, react: 0 }, { acc: 1, rate: 1, hp: 1, spd: 1, react: 0.5 }, { acc: 1.3, rate: 0.72, hp: 1.3, spd: 1.15, react: 1 }][DIFF];
 const aimV = new THREE.Vector3(), aimW = new THREE.Vector3();
+let turnRate = 0, _ly = null, _lyT = 0;
+function trackTurn() {
+  const now = performance.now(), ly = lookYaw();
+  if (_ly === null) { _ly = ly; _lyT = now; return; }
+  const dt = (now - _lyT) / 1000; if (dt < 0.03) return;
+  let d = ly - _ly; d = ((d + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+  turnRate += (Math.abs(d) / dt - turnRate) * 0.3; _ly = ly; _lyT = now;
+}
 function newTarget(s) {
+  // Kanat taktiği: bazı droneler oyuncunun görüş alanının yanına/arkasına dolanır
+  if (DP.react > 0 && s.flanker && Math.random() < 0.65) {
+    const a = lookYaw() + (s.flankSide || 1) * rnd(1.8, 2.7), r = rnd(4, 7);
+    s.target.set(Math.sin(a) * r, rnd(s.T.hmin, s.T.hmax), Math.cos(a) * r); s.standing = false; s.stateT = 0; return;
+  }
   const a = rnd(0, Math.PI * 2), r = rnd(1.5, 4.5);
   const x = s.root.position.x + Math.cos(a) * r, z = s.root.position.z + Math.sin(a) * r;
   const d = Math.max(0.01, Math.hypot(x, z)), dd = clamp(d, 3.0, 7.5);
@@ -376,7 +389,8 @@ function updateSoldier(s, dt) {
   if (S.over) return;
   s.stunned = Math.max(0, s.stunned - dt);
   s.recoil = Math.max(0, (s.recoil || 0) - dt * 10);
-  s.stateT += dt; s.phase += dt;
+  s.stateT += dt; s.phase += dt; if (!s.flanker && s.flanker !== false) { s.flanker = Math.random() < 0.34 * DP.react; s.flankSide = Math.random() < 0.5 ? -1 : 1; }
+  if (s === S.soldiers[0]) trackTurn();
   // algı: oyuncu bu dronu nişan alıyor mu / drone yaralı mı / takım alarmda mı
   s.dodgeCd = Math.max(0, (s.dodgeCd || 0) - dt); s.boost = Math.max(0, (s.boost || 0) - dt); s.alert = Math.max(0, (s.alert || 0) - dt);
   if (DP.react > 0 && s.stunned <= 0 && s.dodgeCd <= 0) {
@@ -442,7 +456,8 @@ function soldierFire(s) {
   s.muzzles[s.mi].getWorldPosition(tv); s.flashS.position.copy(s.muzzles[s.mi].position);
   const from = tv.clone(); const to = new THREE.Vector3(camera.position.x + rnd(-0.6, 0.6), camera.position.y - 0.2 + rnd(-0.4, 0.4), camera.position.z);
   addTracer(from, to, 0.2, 0xff5a3a);
-  const chance = clamp((0.7 - dist * 0.045 - (S.zoomed ? 0.05 : 0)) * DP.acc, 0.12, 0.85);
+  const behind = (camera.getWorldDirection(aimV), aimW.copy(s.root.position).sub(camera.position), aimV.dot(aimW) < 0);
+  const chance = clamp((0.7 - dist * 0.045 - (S.zoomed ? 0.05 : 0)) * DP.acc * clamp(1.15 - turnRate * 0.25, 0.55, 1.15) * (behind ? 1.15 : 1) * (S.hp < 40 && DP.react > 0 ? 1.1 : 1), 0.1, 0.9);
   if (Math.random() > chance) { if (dist < 7) play('hit', 0.1, 1.8); return; }
   const dmg = Math.min(5 + S.wave * 0.9, 13) * s.T.dmg;
   const bearing = Math.atan2(s.root.position.x, s.root.position.z);

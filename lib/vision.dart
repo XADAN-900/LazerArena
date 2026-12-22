@@ -128,7 +128,30 @@ class DetectedBody {
   double val = 0;
   bool hasColor = false;
 
+  /// Kareler arası izleme: sabit kimlik, hız (px/sn), tanınan oyuncu.
+  int id = 0;
+  Offset vel = Offset.zero;
+  int seenMs = 0;
+  int? playerId;
+  int playerAt = 0;
+
   DetectedBody(this.pts, this.box);
+
+  /// Aynı gövdenin [d] kadar kaydırılmış kopyası (hareket tahmini için).
+  DetectedBody shifted(Offset d) {
+    final n = DetectedBody({for (final e in pts.entries) e.key: e.value + d}, box.shift(d));
+    n
+      ..hue = hue
+      ..sat = sat
+      ..val = val
+      ..hasColor = hasColor
+      ..id = id
+      ..vel = vel
+      ..seenMs = seenMs
+      ..playerId = playerId
+      ..playerAt = playerAt;
+    return n;
+  }
 
   double get shoulderWidth {
     final l = pts[PoseLandmarkType.leftShoulder];
@@ -325,8 +348,62 @@ class BodyTracker {
       _sampleColor(body, raw, frame, rot);
       out.add(body);
     }
-    bodies = out;
-    lastUpdateMs = DateTime.now().millisecondsSinceEpoch;
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    bodies = _track(out, bodies, nowMs);
+    lastUpdateMs = nowMs;
+  }
+
+  int _nextId = 0;
+
+  double _blendHue(double old, double nw, double k) {
+    final d = ((nw - old + 540) % 360) - 180;
+    return (old + d * k + 360) % 360;
+  }
+
+  /// Yeni algılamaları önceki karelerle eşleştirir: sabit kimlik, yumuşatılmış renk,
+  /// hız ve kısa süreli kayıp toleransı (ML Kit titremesine karşı).
+  List<DetectedBody> _track(List<DetectedBody> fresh, List<DetectedBody> prev, int now) {
+    final used = <int>{};
+    for (final nb in fresh) {
+      nb.seenMs = now;
+      var bi = -1;
+      var bd = double.infinity;
+      for (var i = 0; i < prev.length; i++) {
+        if (used.contains(i)) continue;
+        final pb = prev[i];
+        final d = (nb.box.center - pb.box.center).distance;
+        final lim = math.max(pb.box.width, pb.box.height) * 0.9 + 30;
+        if (d < lim && d < bd) {
+          bd = d;
+          bi = i;
+        }
+      }
+      if (bi < 0) {
+        nb.id = ++_nextId;
+        continue;
+      }
+      used.add(bi);
+      final pb = prev[bi];
+      nb
+        ..id = pb.id
+        ..playerId = pb.playerId
+        ..playerAt = pb.playerAt;
+      final dt = (now - pb.seenMs) / 1000.0;
+      if (dt > 0.01 && dt < 1.0) {
+        final v = (nb.box.center - pb.box.center) / dt;
+        nb.vel = Offset.lerp(pb.vel, v, 0.5)!;
+      }
+      if (pb.hasColor && nb.hasColor) {
+        nb.hue = _blendHue(pb.hue, nb.hue, 0.45);
+        nb.sat = pb.sat + (nb.sat - pb.sat) * 0.45;
+        nb.val = pb.val + (nb.val - pb.val) * 0.45;
+      }
+    }
+    final out = List<DetectedBody>.of(fresh);
+    for (var i = 0; i < prev.length; i++) {
+      if (!used.contains(i) && now - prev[i].seenMs < 350) out.add(prev[i]);
+    }
+    return out;
   }
 
   /// Omuz-kalça arasındaki bölgeden tişört rengini örnekler.
