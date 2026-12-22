@@ -193,7 +193,7 @@ function setupReloadParts(grp, w) {
   u.magRest = V3(...MAGREST[w.id]);
   u.lhRest = V3(...(w.lg || [0, -0.05, -0.1]));
   u.lhZ = u.lhRest.z; u.lhY = u.lhRest.y; u.port = V3(0, -0.04, 0.0);
-  u.lh = makeHand('under', [0, 0, 0], 1); u.lh.position.copy(u.lhRest); u.lh.visible = false; grp.add(u.lh);
+  u.lh = new THREE.Group(); u.lh.position.copy(u.lhRest); u.lh.visible = false; grp.add(u.lh);
   const mg = pistol ? [0.022, 0.07, 0.032] : [0.03, 0.11, 0.05];
   u.mag = new THREE.Mesh(new THREE.BoxGeometry(...mg), MAGMAT); u.mag.visible = false; u.mag.renderOrder = 11; u.mag.frustumCulled = false; grp.add(u.mag);
   u.shell = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.035, 8), new THREE.MeshStandardMaterial({ color: 0xb02a20, roughness: 0.5 })); u.shell.visible = false; u.shell.rotation.x = Math.PI / 2; u.shell.frustumCulled = false; grp.add(u.shell);
