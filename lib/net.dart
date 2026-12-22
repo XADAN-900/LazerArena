@@ -742,6 +742,7 @@ class NetGame extends ChangeNotifier {
 
   void _onHostLost() {
     if (!active || isHost) return;
+    debugPrint('[NET] host baglantisi koptu (oda: \$roomCode)');
     active = false;
     inGame = false;
     try {

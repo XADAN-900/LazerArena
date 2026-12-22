@@ -9,6 +9,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import '../audio.dart';
+import '../settings.dart';
 
 /// Antrenman: gerçek zamanlı 3D (three.js) AR sahnesi.
 /// Kamera görüntüsünün önünde animasyonlu askerler yürür, telefonu çevirdikçe
@@ -111,7 +112,7 @@ class _TrainingScreenState extends State<TrainingScreen> {
         await p.setMediaPlaybackRequiresUserGesture(false);
         await p.setOnPlatformPermissionRequest((req) => req.grant());
       }
-      await c.loadRequest(Uri.parse('http://127.0.0.1:$port/ar/index.html'));
+      await c.loadRequest(Uri.parse('http://127.0.0.1:$port/ar/index.html?d=${GameSettings.I.difficulty}'));
       if (mounted) setState(() => _c = c);
     } catch (e) {
       if (mounted) setState(() => _error = '$e');

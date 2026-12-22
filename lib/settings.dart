@@ -21,6 +21,9 @@ class GameSettings {
   double volUi = 0.9;
   double volMusic = 0.5;
 
+  /// Antrenman zorluğu: 0 kolay, 1 normal, 2 zor
+  int difficulty = 1;
+
   // Kalıcı ekonomi
   int money = 500;
   List<int> owned = <int>[0];
@@ -48,6 +51,7 @@ class GameSettings {
       volAmbient = p.getDouble('volAmbient') ?? 0.6;
       volUi = p.getDouble('volUi') ?? 0.9;
       volMusic = p.getDouble('volMusic') ?? 0.5;
+      difficulty = (p.getInt('difficulty') ?? 1).clamp(0, 2).toInt();
       money = p.getInt('money') ?? 500;
       owned = (p.getStringList('owned') ?? <String>['0']).map((e) => int.tryParse(e) ?? 0).toList();
       skin = p.getInt('skin') ?? 0;
@@ -80,6 +84,7 @@ class GameSettings {
     await p.setDouble('volAmbient', volAmbient);
     await p.setDouble('volUi', volUi);
     await p.setDouble('volMusic', volMusic);
+    await p.setInt('difficulty', difficulty);
     await p.setInt('money', money);
     await p.setInt('skin', skin);
     await p.setStringList('ownedSkins', ownedSkins.map((e) => e.toString()).toList());

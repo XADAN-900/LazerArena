@@ -52,7 +52,7 @@ class _MenuScreenState extends State<MenuScreen> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Image.asset('assets/images/icon.png', width: 84, height: 84),
+                        Image.asset('assets/images/logo.png', width: 96, height: 96),
                         const SizedBox(height: 8),
                         ShaderMask(
                           shaderCallback: (r) => const LinearGradient(
@@ -60,8 +60,7 @@ class _MenuScreenState extends State<MenuScreen> {
                           ).createShader(r),
                           child: Text('BLACKSITE', style: hud(44, color: Colors.white, spacing: 6)),
                         ),
-                        Text('TAKTİK AR SAVAŞI  ·  GERÇEK ORTAM', style: hud(13, color: AppColors.dim, spacing: 3)),
-                        const SizedBox(height: 18),
+                                        const SizedBox(height: 18),
                         GestureDetector(
                           onTap: _openSettings,
                           child: GlassPanel(
@@ -101,7 +100,6 @@ class _MenuScreenState extends State<MenuScreen> {
                         children: [
                           NeonButton(
                             label: 'ODA KUR',
-                            subtitle: 'Kod oluştur, arkadaşların internetten katılsın',
                             icon: Icons.wifi_tethering,
                             big: true,
                             color: AppColors.red,
@@ -110,7 +108,6 @@ class _MenuScreenState extends State<MenuScreen> {
                           const SizedBox(height: 8),
                           NeonButton(
                             label: 'ODAYA KATIL',
-                            subtitle: 'Arkadaşının oda kodunu yaz',
                             icon: Icons.login,
                             big: true,
                             onTap: () => _go(const LobbyScreen(host: false)),
@@ -118,7 +115,6 @@ class _MenuScreenState extends State<MenuScreen> {
                           const SizedBox(height: 8),
                           NeonButton(
                             label: 'ANTRENMAN',
-                            subtitle: 'Tek kişilik: yürüyen düşman askerleri vur',
                             icon: Icons.track_changes,
                             big: true,
                             color: AppColors.green,
@@ -127,7 +123,6 @@ class _MenuScreenState extends State<MenuScreen> {
                           const SizedBox(height: 10),
                           NeonButton(
                             label: 'SİLAH MAĞAZASI  ·  \$${s.money}',
-                            subtitle: 'Online maçlarda kazandığın parayla silah al',
                             icon: Icons.shopping_cart,
                             color: AppColors.yellow,
                             onTap: () => _go(const ShopScreen()),
@@ -225,6 +220,18 @@ class _MenuScreenState extends State<MenuScreen> {
                   _vol(setLocal, 'Ortam sesleri', s.volAmbient, (v) => s.volAmbient = v),
                   _vol(setLocal, 'Arayüz sesleri', s.volUi, (v) => s.volUi = v),
                   _vol(setLocal, 'Müzik', s.volMusic, (v) => s.volMusic = v),
+                  Text('Antrenman zorluğu', style: hud(12, color: AppColors.dim)),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (var i = 0; i < 3; i++)
+                        ChoiceChip(
+                          label: Text(const ['KOLAY', 'NORMAL', 'ZOR'][i]),
+                          selected: s.difficulty == i,
+                          onSelected: (_) => setLocal(() => s.difficulty = i),
+                        ),
+                    ],
+                  ),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text('Titreşim', style: hud(13, weight: FontWeight.w600)),
@@ -286,7 +293,7 @@ class _MenuScreenState extends State<MenuScreen> {
               '1) Birbirinize 300 m yakında olun. İnternet (mobil veri) yeter, ortak Wi-Fi gerekmez.\n\n'
               '2) Bir kişi "ODA KUR"a bassın ve ekrandaki ODA KODU\'nu arkadaşlarına söylesin. Diğerleri "ODAYA KATIL"da kodu yazsın.\n\n'
               '3) Her oyuncu kendi rengini seçsin ve mümkünse o renkte tişört/yelek giysin. 2 kişilik düelloda buna gerek yok.\n\n'
-              '4) Telefonu yatay tut. Kamera rakibini algılayınca etrafında çerçeve çıkar; nişangah kırmızıya dönünce ateş et!\n\n'
+              '4) Telefonu yatay tut. Rakibine nişan al ve ateş et; vuruşlar konumuna göre hesaplanır.\n\n'
               '5) Kafaya isabet daha çok hasar verir. Canın biterse birkaç saniye sonra yeniden doğarsın.\n\n'
               '6) Silahlar: 9mm Tabanca (dengeli), Piyade Tüfeği (basılı tut, seri atış), Nişancı Tüfeği (dürbünlü, tek atışta büyük hasar).\n\n'
               'Güvenlik: Koşarken ekrana değil etrafına bak. Merdiven, cadde ve kalabalık yerlerde oynamayın.',

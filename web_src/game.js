@@ -250,10 +250,10 @@ function mkDrone(typeName, x, z, tx, tz) {
   root.position.set(x, y0 + 1.0, z); scene.add(root);
   const s = {
     type: typeName, T, root, tilt, model, rotors, muzzles, flashS, shadow, mat, gun: new THREE.Group(),
-    hp: T.hp, maxHp: T.hp, dead: false, deadT: 0, deathKind: 0, standing: false, stateT: 0, standFor: 3,
+    hp: T.hp * DP.hp, maxHp: T.hp * DP.hp, dead: false, deadT: 0, deathKind: 0, standing: false, stateT: 0, standFor: 3,
     target: new THREE.Vector3(tx, y0, tz), vel: new THREE.Vector3(), phase: rnd(0, 6.28),
     shootIn: rnd(1.2, 3), burst: 0, shotT: 0, flash: 0, hitFlash: 0, flinch: 0, flinchAxis: new THREE.Vector3(1, 0, 0),
-    yaw: Math.atan2(-x, -z), stunned: 0, spin: 1, mi: 0, speed: T.speed * rnd(0.92, 1.1) + S.wave * 0.03,
+    yaw: Math.atan2(-x, -z), stunned: 0, spin: 1, mi: 0, speed: (T.speed * rnd(0.92, 1.1) + S.wave * 0.03) * DP.spd,
   };
   root.rotation.y = s.yaw; s.hum = mkHum(T); S.soldiers.push(s); return s;
 }
@@ -357,6 +357,10 @@ function spawnWave() {
   });
   banner(`DALGA ${S.wave}  ·  ${n} DRON`); play('go', 0.7); hud();
 }
+const DIFF = Math.max(0, Math.min(2, Number(new URLSearchParams(location.search).get('d') ?? 1) || 0));
+// Zorluk: isabet, ateş sıklığı, can, hız, tepki (nişan alındığını algılayıp kaçma)
+const DP = [{ acc: 0.6, rate: 1.45, hp: 0.8, spd: 0.85, react: 0 }, { acc: 1, rate: 1, hp: 1, spd: 1, react: 0.5 }, { acc: 1.3, rate: 0.72, hp: 1.3, spd: 1.15, react: 1 }][DIFF];
+const aimV = new THREE.Vector3(), aimW = new THREE.Vector3();
 function newTarget(s) {
   const a = rnd(0, Math.PI * 2), r = rnd(1.5, 4.5);
   const x = s.root.position.x + Math.cos(a) * r, z = s.root.position.z + Math.sin(a) * r;
@@ -373,6 +377,13 @@ function updateSoldier(s, dt) {
   s.stunned = Math.max(0, s.stunned - dt);
   s.recoil = Math.max(0, (s.recoil || 0) - dt * 10);
   s.stateT += dt; s.phase += dt;
+  // algı: oyuncu bu dronu nişan alıyor mu / drone yaralı mı / takım alarmda mı
+  s.dodgeCd = Math.max(0, (s.dodgeCd || 0) - dt); s.boost = Math.max(0, (s.boost || 0) - dt); s.alert = Math.max(0, (s.alert || 0) - dt);
+  if (DP.react > 0 && s.stunned <= 0 && s.dodgeCd <= 0) {
+    camera.getWorldDirection(aimV); aimW.copy(s.root.position).sub(camera.position); const dl = aimW.length() || 1;
+    if (aimV.dot(aimW) / dl > 0.994 && Math.random() < dt * 1.8 * DP.react) { newTarget(s); s.boost = 0.9; s.dodgeCd = 2.6; }
+  }
+  if (!s.retreat && s.hp < s.maxHp * 0.35 && DP.react > 0) { s.retreat = true; newTarget(s); s.target.multiplyScalar(1.7); s.target.y = Math.max(s.target.y, 2.4); s.boost = 1.5; }
   const p = s.root.position, want = tv3.copy(s.target);
   const spinT = s.stunned > 0 ? 0.35 : 1; s.spin += (spinT - s.spin) * Math.min(1, dt * 4);
   for (const r of s.rotors) r.rotation.y += dt * 55 * s.spin * r.userData.dir;
@@ -381,7 +392,7 @@ function updateSoldier(s, dt) {
   else {
     const dx = want.x - p.x, dy = want.y - p.y, dz = want.z - p.z, d = Math.hypot(dx, dy, dz);
     if (!s.standing && d < 0.25) { s.standing = true; s.stateT = 0; s.standFor = rnd(1.6, 3.6); s.shootIn = rnd(0.4, 1.3); }
-    if (!s.standing) dv.set(dx / d, dy / d, dz / d).multiplyScalar(Math.min(s.speed, d * 2.2 + 0.3));
+    if (!s.standing) dv.set(dx / d, dy / d, dz / d).multiplyScalar(Math.min(s.speed * (s.boost > 0 ? 1.7 : 1), d * 2.2 + 0.3));
     s.vel.lerp(dv, Math.min(1, dt * 2.4));
     p.addScaledVector(s.vel, dt);
     p.y += Math.sin(s.phase * 2.3) * 0.067 * dt;
@@ -397,7 +408,7 @@ function updateSoldier(s, dt) {
   s.shadow.position.y = -p.y + 0.012; const sh = clamp(1.3 - p.y * 0.12, 0.5, 1.2) * s.T.scale; s.shadow.scale.setScalar(sh); s.shadow.material.opacity = clamp(1 - p.y * 0.14, 0.35, 1);
   // ateş
   if (s.stunned <= 0 && s.standing) {
-    if (s.burst > 0) { s.shotT -= dt; if (s.shotT <= 0) { soldierFire(s); s.burst--; s.shotT = 0.16 * s.T.rate + (s.T.twin ? 0.3 : 0); if (!s.burst) s.shootIn = (Math.max(0.9, 2.7 - S.wave * 0.12) + rnd(0, 1.8)) * s.T.rate; } }
+    if (s.burst > 0) { s.shotT -= dt; if (s.shotT <= 0) { soldierFire(s); s.burst--; s.shotT = 0.16 * s.T.rate + (s.T.twin ? 0.3 : 0); if (!s.burst) s.shootIn = (Math.max(0.9, 2.7 - S.wave * 0.12) + rnd(0, 1.8)) * s.T.rate * DP.rate * (s.alert > 0 ? 0.6 : 1); } }
     else { s.shootIn -= dt; if (s.shootIn <= 0) { s.burst = s.T.burst + (s.T.burst > 1 ? Math.floor(rnd(0, 2)) : 0); s.shotT = 0; } else if (s.stateT > s.standFor) newTarget(s); }
   }
   s.flashS.material.opacity = s.flash > 0 ? 1 : 0; s.flashS.material.rotation = Math.random() * 6.28; if (s.flash > 0) s.flash -= dt;
@@ -431,7 +442,7 @@ function soldierFire(s) {
   s.muzzles[s.mi].getWorldPosition(tv); s.flashS.position.copy(s.muzzles[s.mi].position);
   const from = tv.clone(); const to = new THREE.Vector3(camera.position.x + rnd(-0.6, 0.6), camera.position.y - 0.2 + rnd(-0.4, 0.4), camera.position.z);
   addTracer(from, to, 0.2, 0xff5a3a);
-  const chance = clamp(0.7 - dist * 0.045 - (S.zoomed ? 0.05 : 0), 0.2, 0.7);
+  const chance = clamp((0.7 - dist * 0.045 - (S.zoomed ? 0.05 : 0)) * DP.acc, 0.12, 0.85);
   if (Math.random() > chance) { if (dist < 7) play('hit', 0.1, 1.8); return; }
   const dmg = Math.min(5 + S.wave * 0.9, 13) * s.T.dmg;
   const bearing = Math.atan2(s.root.position.x, s.root.position.z);
@@ -513,7 +524,7 @@ function shoot() {
   if (pkHit) { collectPickup(pkHit.k); return; }
   if (!hit) return;
   S.hits++; const s = hit.s; const head = hit.kind === 'head';
-  s.hp -= w.dmg * (head ? w.head : 1); s.hitFlash = 1; s.flinch = 1; s.shootIn = Math.max(s.shootIn, 0.4); s.flinchAxis.set(rnd(-1, 1), rnd(-0.5, 0.5), rnd(-1, 1)).normalize();
+  s.hp -= w.dmg * (head ? w.head : 1); for (const o of S.soldiers) if (!o.dead && o !== s) o.alert = 4; s.hitFlash = 1; s.flinch = 1; s.shootIn = Math.max(s.shootIn, 0.4); s.flinchAxis.set(rnd(-1, 1), rnd(-0.5, 0.5), rnd(-1, 1)).normalize();
   spark(end, head);
   const hm = $('hit'); hm.className = 'hud' + (head ? ' head' : ''); hm.style.opacity = 1; clearTimeout(hm._t); hm._t = setTimeout(() => (hm.style.opacity = 0), 130);
   play('hit', 0.7);

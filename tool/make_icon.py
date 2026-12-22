@@ -20,67 +20,45 @@ def to_pil(s):
 
 def background():
     s, c = surf()
-    g = cairo.LinearGradient(0, 0, S, S)
-    g.add_color_stop_rgb(0, 0.04, 0.07, 0.11)
-    g.add_color_stop_rgb(1, 0.10, 0.14, 0.18)
-    c.set_source(g); c.paint()
-    r = cairo.RadialGradient(S / 2, S / 2, 40, S / 2, S / 2, S * 0.62)
-    r.add_color_stop_rgba(0, 1.0, 0.55, 0.1, 0.30)
-    r.add_color_stop_rgba(1, 1.0, 0.55, 0.1, 0.0)
+    c.set_source_rgb(0.045, 0.05, 0.055); c.paint()
+    r = cairo.RadialGradient(S / 2, S / 2, 60, S / 2, S / 2, S * 0.75)
+    r.add_color_stop_rgba(0, 0.16, 0.17, 0.18, 0.55)
+    r.add_color_stop_rgba(1, 0.0, 0.0, 0.0, 0.0)
     c.set_source(r); c.paint()
-    # ince tarama çizgileri
-    c.set_source_rgba(1, 1, 1, 0.035); c.set_line_width(3)
-    for i in range(-S, S * 2, 48):
-        c.move_to(i, 0); c.line_to(i + S, S); c.stroke()
     return s
 
 
-def reticle(c, col, glow=True, mono=False):
+def hexagon(c, cx, cy, R):
+    c.new_path()
+    for k in range(6):
+        a = math.radians(-90 + 60 * k)
+        x, y = cx + math.cos(a) * R, cy + math.sin(a) * R
+        (c.move_to if k == 0 else c.line_to)(x, y)
+    c.close_path()
+
+
+def mark(c, mono=False):
+    """Altıgen kasa + içinde yatay yarık: 'kara üs' işareti."""
     cx = cy = S / 2
-    R = S * 0.150
-
-    def draw(width, alpha):
-        c.set_source_rgba(col[0], col[1], col[2], alpha)
-        c.set_line_cap(cairo.LINE_CAP_ROUND)
-        c.set_line_width(width)
-        # halka: 4 boşluklu yay
-        gap = math.radians(16)
-        for k in range(4):
-            a0 = math.radians(90 * k) + gap
-            a1 = math.radians(90 * (k + 1)) - gap
-            c.new_path(); c.arc(cx, cy, R, a0, a1); c.stroke()
-        # artı çizgileri
-        for k in range(4):
-            a = math.radians(90 * k)
-            x0, y0 = cx + math.cos(a) * R * 0.38, cy + math.sin(a) * R * 0.38
-            x1, y1 = cx + math.cos(a) * R * 1.62, cy + math.sin(a) * R * 1.62
-            c.move_to(x0, y0); c.line_to(x1, y1); c.stroke()
-        # AR vizör köşeleri
-        L = S * 0.055; B = S * 0.205
-        for sx in (-1, 1):
-            for sy in (-1, 1):
-                px, py = cx + sx * B, cy + sy * B
-                c.move_to(px, py - sy * L); c.line_to(px, py); c.line_to(px - sx * L, py); c.stroke()
-
-    if glow and not mono:
-        for w, a in ((70, 0.06), (54, 0.09), (42, 0.14)):
-            draw(w, a)
-    draw(30, 1.0)
-    # merkez nokta
-    if mono:
-        c.set_source_rgba(1, 1, 1, 1)
-        c.arc(cx, cy, S * 0.04, 0, 2 * math.pi); c.fill()
-    else:
-        rg = cairo.RadialGradient(cx - 8, cy - 8, 2, cx, cy, S * 0.046)
-        rg.add_color_stop_rgb(0, 1, 0.85, 0.6)
-        rg.add_color_stop_rgb(0.35, *HOT)
-        rg.add_color_stop_rgb(1, 0.75, 0.18, 0.05)
-        c.set_source(rg); c.arc(cx, cy, S * 0.042, 0, 2 * math.pi); c.fill()
+    R = S * 0.265
+    bone = (1, 1, 1) if mono else (0.93, 0.92, 0.88)
+    c.set_line_join(cairo.LINE_JOIN_MITER)
+    c.set_source_rgb(*bone)
+    c.set_line_width(S * 0.045)
+    hexagon(c, cx, cy, R); c.stroke()
+    # iç koyu dolgu (mono değilse)
+    if not mono:
+        c.set_source_rgb(0.02, 0.022, 0.025)
+        hexagon(c, cx, cy, R - S * 0.04); c.fill()
+    # yarık
+    w, h = S * 0.32, S * 0.06
+    c.set_source_rgb(*((1, 1, 1) if mono else ORANGE))
+    c.rectangle(cx - w / 2, cy - h / 2, w, h); c.fill()
 
 
 def foreground(mono=False):
     s, c = surf()
-    reticle(c, (1, 1, 1) if mono else ORANGE, mono=mono)
+    mark(c, mono)
     return s
 
 
@@ -114,5 +92,6 @@ for d, (leg, ad) in sizes.items():
     mask(full, 'square').resize((leg, leg), Image.LANCZOS).save(f'{p}/ic_launcher.png')
     mask(full, 'round').resize((leg, leg), Image.LANCZOS).save(f'{p}/ic_launcher_round.png')
 mask(full, 'round').resize((512, 512), Image.LANCZOS).save('assets/images/icon.png')
+fg.crop((int(S*0.2),int(S*0.2),int(S*0.8),int(S*0.8))).resize((512,512), Image.LANCZOS).save('assets/images/logo.png')
 full.convert('RGB').save('/tmp/icon_preview.png')
 print('ok')
