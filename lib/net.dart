@@ -410,6 +410,13 @@ class NetGame extends ChangeNotifier {
         }
         _broadcast(m);
         return;
+      case 'pkc':
+        if (!inGame) return;
+        final pid = _int(m['pid'], -1);
+        final kind = _pickups.remove(pid);
+        if (kind == null) return;
+        _broadcast({'t': 'pkt', 'pid': pid, 'by': senderId, 'k': kind});
+        return;
       case 'flash':
         if (!inGame) return;
         m['from'] = senderId;
@@ -475,7 +482,7 @@ class NetGame extends ChangeNotifier {
       p.earned = 0;
     }
     _creditedLive = 0;
-    const countdown = 5;
+    const countdown = 3;
     _broadcast({
       't': 'start',
       'rules': rules.toJson(),
@@ -484,13 +491,49 @@ class NetGame extends ChangeNotifier {
     });
     _gameTimer?.cancel();
     _gameTimer = Timer(Duration(seconds: countdown + rules.minutes * 60), endGame);
+    _startPickups(countdown);
     notifyListeners();
+  }
+
+  // ---- Havadaki can / mermi / para: kurucu üretir, ilk vuran alır.
+  final Map<int, String> _pickups = {};
+  int _pkSeq = 0;
+  Timer? _pkTimer;
+
+  void _startPickups(int countdown) {
+    _pkTimer?.cancel();
+    _pickups.clear();
+    _pkTimer = Timer(Duration(seconds: countdown + 4), () {
+      _spawnPickup();
+      _pkTimer = Timer.periodic(const Duration(seconds: 8), (_) => _spawnPickup());
+    });
+  }
+
+  void _spawnPickup() {
+    if (!isHost || !inGame || _pickups.length >= 3) return;
+    final r = Random();
+    final x = r.nextInt(10);
+    final kind = x < 4 ? 'coin' : (x < 7 ? 'hp' : 'ammo');
+    final pid = ++_pkSeq;
+    _pickups[pid] = kind;
+    _broadcast({
+      't': 'pk',
+      'pid': pid,
+      'k': kind,
+      'az': r.nextDouble() * 360,
+      'el': 2 + r.nextDouble() * 28,
+    });
+    Timer(const Duration(seconds: 20), () {
+      if (_pickups.remove(pid) != null) _broadcast({'t': 'pkx', 'pid': pid});
+    });
   }
 
   void endGame() {
     if (!isHost || !inGame) return;
     inGame = false;
     _gameTimer?.cancel();
+    _pkTimer?.cancel();
+    _pickups.clear();
     final rewards = _computeRewards();
     _creditReward(rewards);
     _broadcast({'t': 'end', 'players': _playersJson(), 'rewards': rewards});
@@ -798,6 +841,8 @@ class NetGame extends ChangeNotifier {
     _beacon = null;
     _gameTimer?.cancel();
     _gameTimer = null;
+    _pkTimer?.cancel();
+    _pickups.clear();
     _relayTimer?.cancel();
     _relayTimer = null;
     final relay = _relay;

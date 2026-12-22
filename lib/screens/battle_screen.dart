@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
@@ -46,6 +47,10 @@ class _BattleScreenState extends State<BattleScreen> with WidgetsBindingObserver
   double _maxZoom = 1;
   Size _screen = const Size(800, 400);
 
+  final Map<int, _Pk> _pks = {};
+  final ValueNotifier<int> _pkTick = ValueNotifier<int>(0);
+  Timer? _pkRepaint;
+
   StreamSubscription<Map<String, dynamic>>? _sub;
   Timer? _clock;
   late final AimTracker _aim = AimTracker(net);
@@ -83,6 +88,9 @@ class _BattleScreenState extends State<BattleScreen> with WidgetsBindingObserver
     net.addListener(_onNet);
     _initCamera();
     _aim.start();
+    _pkRepaint = Timer.periodic(const Duration(milliseconds: 100), (_) {
+      if (_pks.isNotEmpty) _pkTick.value++;
+    });
     _clock = Timer.periodic(const Duration(seconds: 1), (_) => _tickClock());
     if (_count > 0) Sfx.I.play('beep');
     Sfx.I.stopLoop('music_loop');
@@ -99,6 +107,8 @@ class _BattleScreenState extends State<BattleScreen> with WidgetsBindingObserver
     net.removeListener(_onNet);
     _clock?.cancel();
     _aim.stop();
+    _pkRepaint?.cancel();
+    _pkTick.dispose();
     _bannerTimer?.cancel();
     _flashTimer?.cancel();
     final cam = _cam;
@@ -237,6 +247,24 @@ class _BattleScreenState extends State<BattleScreen> with WidgetsBindingObserver
         if (m['g'] == 'frag') Sfx.I.play('explosion', volume: 0.8);
         _takeDamage(dmg, from, m['head'] == true);
         break;
+      case 'pk':
+        final pid = (m['pid'] as num?)?.toInt() ?? -1;
+        final az = (m['az'] as num?)?.toDouble();
+        final el = (m['el'] as num?)?.toDouble();
+        if (pid < 0 || az == null || el == null) return;
+        setState(() => _pks[pid] = _Pk(pid, (m['k'] ?? 'coin').toString(), az, el));
+        break;
+      case 'pkx':
+        final xid = (m['pid'] as num?)?.toInt() ?? -1;
+        setState(() => _pks.remove(xid));
+        break;
+      case 'pkt':
+        final tid = (m['pid'] as num?)?.toInt() ?? -1;
+        final by = (m['by'] as num?)?.toInt() ?? -1;
+        final kind = (m['k'] ?? 'coin').toString();
+        setState(() => _pks.remove(tid));
+        if (by == me) _applyPickup(kind);
+        break;
       case 'flash':
         final ft = (m['to'] as num?)?.toInt() ?? -1;
         if (ft != me || !_canPlay) return;
@@ -325,8 +353,82 @@ class _BattleScreenState extends State<BattleScreen> with WidgetsBindingObserver
 
   // ------------------------------------------------------------ shooting
 
+  void _applyPickup(String kind) {
+    Haptics.medium();
+    if (kind == 'hp') {
+      Sfx.I.play('medkit');
+      setState(() => _hp = (_hp + 40).clamp(0.0, 100.0).toDouble());
+      _showBanner('+40 CAN', AppColors.green);
+    } else if (kind == 'ammo') {
+      Sfx.I.play('reload_rifle');
+      _combat.currentState?.refillAmmo();
+      _showBanner('MERMİ DOLDU', AppColors.yellow);
+    } else {
+      Sfx.I.play('beep');
+      GameSettings.I.money += 50;
+      GameSettings.I.save();
+      _showBanner('+\$50', AppColors.yellow);
+    }
+  }
+
+  double get _pkFov => 65.0 / ((_combat.currentState?.zoomed ?? false) ? _weapon.zoom : 1.0);
+
+  /// Havadaki paketin ekran merkezine göre açısal farkı (derece): x sağ, y yukarı.
+  Offset? _pkDelta(_Pk p) {
+    final h = _aim.heading, pt = _aim.pitch;
+    if (h == null || pt == null) return null;
+    var d = (p.az - h) % 360;
+    if (d > 180) d -= 360;
+    if (d < -180) d += 360;
+    return Offset(d, p.el - pt);
+  }
+
+  void _claimPickup() {
+    for (final p in _pks.values) {
+      final d = _pkDelta(p);
+      if (d == null) continue;
+      if (d.distance < 9 * (65.0 / _pkFov).clamp(0.4, 1.0).toDouble()) {
+        net.send({'t': 'pkc', 'pid': p.id});
+        break;
+      }
+    }
+  }
+
+  Widget _pickupLayer() {
+    return IgnorePointer(
+      child: ValueListenableBuilder<int>(
+        valueListenable: _pkTick,
+        builder: (context, _, __) {
+          final w = _screen.width, h = _screen.height;
+          final hf = _pkFov;
+          final vf = 2 * math.atan(math.tan(hf * math.pi / 360) * h / w) * 180 / math.pi;
+          final kids = <Widget>[];
+          for (final p in _pks.values) {
+            final d = _pkDelta(p);
+            if (d == null) continue;
+            final x = w / 2 + d.dx / hf * w;
+            final y = h / 2 - d.dy / vf * h;
+            final img = 'assets/images/pk_${p.kind == 'hp' ? 'health' : p.kind}.png';
+            if (x > -40 && x < w + 40 && y > -40 && y < h + 40) {
+              kids.add(Positioned(left: x - 40, top: y - 40, width: 80, height: 80, child: Image.asset(img)));
+            } else if (x <= -40 || x >= w + 40) {
+              kids.add(Positioned(
+                left: x < 0 ? 6 : null,
+                right: x < 0 ? null : 6,
+                top: (h / 2 - 20).clamp(0.0, h - 40).toDouble(),
+                child: Opacity(opacity: 0.85, child: Icon(x < 0 ? Icons.chevron_left : Icons.chevron_right, size: 40, color: AppColors.yellow)),
+              ));
+            }
+          }
+          return Stack(children: kids);
+        },
+      ),
+    );
+  }
+
   HitKind _onShot() {
     if (!_canPlay) return HitKind.miss;
+    _claimPickup();
     final now = DateTime.now().millisecondsSinceEpoch;
     if (now - _tracker.lastUpdateMs > 700) return HitKind.miss;
     final c = _screen.center(Offset.zero);
@@ -386,25 +488,6 @@ class _BattleScreenState extends State<BattleScreen> with WidgetsBindingObserver
     return null;
   }
 
-  void _switchWeapon() {
-    if (!_alive) return;
-    var next = _weaponIndex;
-    for (var i = 1; i <= weapons.length; i++) {
-      final c = (_weaponIndex + i) % weapons.length;
-      if (_owned.contains(c)) {
-        next = c;
-        break;
-      }
-    }
-    if (next == _weaponIndex) {
-      _hint('Başka silahın yok. Menüdeki MAĞAZA\'dan al');
-      return;
-    }
-    setState(() => _weaponIndex = next);
-    net.updateProfile(weapon: next);
-    _onZoom(false);
-    Sfx.I.play('empty');
-  }
 
 
 
@@ -652,8 +735,8 @@ class _BattleScreenState extends State<BattleScreen> with WidgetsBindingObserver
                 locked: _locked,
                 enabled: _canPlay,
                 onZoom: _onZoom,
-                onSwitchWeapon: _switchWeapon,
               ),
+              _pickupLayer(),
               _topBar(),
               _gearBar(),
               if (_flashLeft > 0)
@@ -1042,4 +1125,12 @@ class _BodyPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _BodyPainter old) => true;
+}
+
+class _Pk {
+  _Pk(this.id, this.kind, this.az, this.el);
+  final int id;
+  final String kind;
+  final double az;
+  final double el;
 }

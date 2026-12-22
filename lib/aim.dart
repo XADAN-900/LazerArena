@@ -22,6 +22,7 @@ class AimTracker {
   List<double>? _a;
   List<double>? _m;
   double? heading; // derece, 0 = kuzey
+  double? pitch; // kamera yönünün yatayla açısı, derece (+ yukarı)
   GeoPoint? myPos;
   double myAcc = 8;
   int _lastSend = 0;
@@ -73,6 +74,10 @@ class AimTracker {
 
   void _computeHeading() {
     final a = _a, m = _m;
+    if (a != null) {
+      final an = math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
+      if (an > 1e-6) pitch = math.asin((-a[2] / an).clamp(-1.0, 1.0).toDouble()) * 180 / math.pi;
+    }
     if (a == null || m == null) return;
     // a: yukarı yönü (cihaz ekseninde), m: manyetik alan.
     final east = _cross(m, a);

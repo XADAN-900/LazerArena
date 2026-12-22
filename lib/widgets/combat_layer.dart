@@ -51,6 +51,12 @@ class CombatLayerState extends State<CombatLayer> with TickerProviderStateMixin 
   late int ammo = widget.weapon.mag;
   bool reloading = false;
   bool zoomed = false;
+
+  /// Mermi paketi alınınca şarjör dolar.
+  void refillAmmo() {
+    if (mounted) setState(() => ammo = widget.weapon.mag);
+  }
+
   bool _headshot = false;
   bool _triggerHeld = false;
   DateTime _lastShot = DateTime.fromMillisecondsSinceEpoch(0);

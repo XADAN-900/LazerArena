@@ -112,7 +112,7 @@ function normGun(name, len, flip) {
 // ------------------------------------------------------------------ durum
 const S = { ads: 0, pickups: [], nextPk: 5, res: [24, 90, 90, 18, 15],
   hp: 100, armor: 100, money: 400, score: 0, wave: 0, kills: 0, shots: 0, hits: 0,
-  over: false, wi: 1, ammo: [], reloading: false, nextShot: 0, firing: false, zoomed: false,
+  over: false, wi: (() => { const w = parseInt(new URLSearchParams(location.search).get('w'), 10); return w >= 0 && w < 5 ? w : 1; })(), ammo: [], reloading: false, nextShot: 0, firing: false, zoomed: false,
   best: +(localStorage.getItem('bs_best') || 0), spawning: false, soldiers: [], fx: [], casings: [], guns: [],
   shield: 0, stun: 0, cd: { shield: 0, flash: 0, strike: 0, turret: 0 }, turrets: [], shake: 0, flashWhite: 0,
 };
@@ -798,7 +798,6 @@ function hold(el, down, up) {
 }
 hold($('fire'), () => (S.firing = true), () => (S.firing = false));
 hold($('fire2'), () => (S.firing = true), () => (S.firing = false));
-$('sw').addEventListener('pointerdown', switchWeapon);
 $('aim').addEventListener('pointerdown', () => setZoom(!S.zoomed));
 $('rel').addEventListener('pointerdown', reload);
 $('x').addEventListener('pointerdown', () => toFlutter('exit')); $('again').addEventListener('pointerdown', restart); $('menu').addEventListener('pointerdown', () => toFlutter('exit'));
@@ -872,7 +871,7 @@ function frame() {
     S.ammo = WEAPONS.map((w) => w.mag); S.res = WEAPONS.map((w) => w.mag * 3); buildViewmodel(); hud(); startCamera(); frame(); toFlutter('ready');
     // Kamera görüntüsü gelene kadar yükleme perdesi açık kalır (ilk saniyelerdeki bozuk/video simgeli görüntüyü gizler)
     let loadHidden = false;
-    const hideLoad = () => { if (loadHidden) return; loadHidden = true; $('load').style.display = 'none'; $('cam').style.opacity = 1; calibUntil = performance.now() + 1500; banner('TELEFONU SABİT TUT...'); setTimeout(spawnWave, 1600); };
+    const hideLoad = () => { if (loadHidden) return; loadHidden = true; $('load').style.display = 'none'; $('cam').style.opacity = 1; calibUntil = performance.now() + 1500; [3, 2, 1].forEach((n, i) => setTimeout(() => { banner(String(n)); play('beep', 0.7, 1 + i * 0.12); }, i * 1000)); setTimeout(() => { banner('BAŞLA!'); play('go', 0.8); spawnWave(); }, 3000); };
     $('cam').addEventListener('playing', () => setTimeout(hideLoad, 350));
     setTimeout(hideLoad, 7000);
   } catch (e) { $('ltxt').textContent = 'HATA: ' + e; console.error(e); toFlutter('error:' + e); }

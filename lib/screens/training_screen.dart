@@ -112,7 +112,7 @@ class _TrainingScreenState extends State<TrainingScreen> {
         await p.setMediaPlaybackRequiresUserGesture(false);
         await p.setOnPlatformPermissionRequest((req) => req.grant());
       }
-      await c.loadRequest(Uri.parse('http://127.0.0.1:$port/ar/index.html?d=${GameSettings.I.difficulty}'));
+      await c.loadRequest(Uri.parse('http://127.0.0.1:$port/ar/index.html?d=${GameSettings.I.difficulty}&w=${GameSettings.I.owned.contains(GameSettings.I.weaponIndex) ? GameSettings.I.weaponIndex : 0}'));
       if (mounted) setState(() => _c = c);
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
