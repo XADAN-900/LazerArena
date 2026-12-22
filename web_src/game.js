@@ -89,7 +89,7 @@ const RINGTEX = (() => { const c = document.createElement('canvas'); c.width = c
 const loader = new GLTFLoader();
 const models = {};
 const loadBar = $('lbar');
-let loadedCount = 0; const TOTAL = 5;
+let loadedCount = 0; const TOTAL = 8;
 function loadModel(name) {
   return new Promise((res) => loader.load(`./models/${name}.glb`, (g) => { models[name] = g; loadedCount++; loadBar.style.width = (loadedCount / TOTAL * 100) + '%'; res(); },
     undefined, (e) => { console.error('model', name, e); loadedCount++; res(); }));
@@ -349,8 +349,24 @@ function updateListener() {
 
 // ------------------------------------------------------------------ havadaki altın / can / mermi
 const PKG = { coin: new THREE.CylinderGeometry(0.2, 0.2, 0.045, 28), ring: new THREE.TorusGeometry(0.16, 0.012, 6, 28), box: new THREE.BoxGeometry(0.34, 0.26, 0.26), bar: new THREE.BoxGeometry(0.2, 0.065, 0.065), bul: new THREE.CylinderGeometry(0.028, 0.028, 0.14, 10) };
+/** Hazır (CC0: Kenney / Quaternius) pickup modelini boyla ve ortala. */
+function pkModel(name, size) {
+  const m = models[name]; if (!m) return null;
+  const obj = SkeletonUtils.clone(m.scene), h = new THREE.Group(); h.add(obj); h.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(h), sz = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+  obj.position.sub(c); const w = new THREE.Group(); w.add(obj); w.scale.setScalar(size / Math.max(sz.x, sz.y, sz.z));
+  w.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
+  return w;
+}
 function mkPickup(kind) {
   const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner); let glow = 0xffc400;
+  const pm = kind === 'coin' ? pkModel('PkCoin', 0.42) : kind === 'hp' ? pkModel('PkHealth', 0.48) : pkModel('PkAmmoB', 0.5);
+  if (pm) {
+    glow = kind === 'coin' ? 0xffc400 : kind === 'hp' ? 0xff4040 : 0xffa030; inner.add(pm);
+    if (kind === 'coin') pm.traverse((o) => { if (o.isMesh) o.material = new THREE.MeshStandardMaterial({ color: 0xffc21a, metalness: 1, roughness: 0.25, emissive: 0x5a3a00 }); });
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: FLASH, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, color: glow, opacity: 0.45 })); sp.scale.setScalar(kind === 'coin' ? 0.8 : 0.95); g.add(sp);
+    return { g, inner, sp, kind };
+  }
   const M = (c, m, r, e) => new THREE.MeshStandardMaterial({ color: c, metalness: m, roughness: r, emissive: e || 0x000000 });
   if (kind === 'coin') {
     const c = new THREE.Mesh(PKG.coin, M(0xffc21a, 1, 0.22, 0x5a3a00)); c.rotation.x = Math.PI / 2; inner.add(c);
@@ -852,7 +868,7 @@ function frame() {
 (async function main() {
   try {
     await Promise.all([loadSfx(['shot_pistol', 'shot_rifle', 'shot_sniper', 'reload_pistol', 'reload_rifle', 'reload_sniper', 'hit', 'kill', 'damage', 'death', 'empty', 'go', 'respawn', 'explosion', 'beep']),
-      ...['AK47', 'M4A1', 'Luger', 'Shotgun', 'Sniper'].map(loadModel)]);
+      ...['AK47', 'M4A1', 'Luger', 'Shotgun', 'Sniper', 'PkHealth', 'PkCoin', 'PkAmmoB'].map(loadModel)]);
     S.ammo = WEAPONS.map((w) => w.mag); S.res = WEAPONS.map((w) => w.mag * 3); buildViewmodel(); hud(); startCamera(); frame(); toFlutter('ready');
     // Kamera görüntüsü gelene kadar yükleme perdesi açık kalır (ilk saniyelerdeki bozuk/video simgeli görüntüyü gizler)
     let loadHidden = false;
@@ -861,4 +877,4 @@ function frame() {
     setTimeout(hideLoad, 7000);
   } catch (e) { $('ltxt').textContent = 'HATA: ' + e; console.error(e); toFlutter('error:' + e); }
 })();
-window.__S = S; window.__cam = camera; window.__THREE = THREE; window.__sw = switchWeapon; window.__vm = () => ({ vm: viewmodel, fl: flashSprite });
+window.__S = S; window.__cam = camera; window.__THREE = THREE; window.__sw = switchWeapon; window.__pk = (k) => { const o = mkPickup(k); scene.add(o.g); return o.g; }; window.__vm = () => ({ vm: viewmodel, fl: flashSprite });

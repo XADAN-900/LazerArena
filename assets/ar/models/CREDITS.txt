@@ -1,0 +1,2 @@
+PkHealth.glb, PkAmmoB.glb: Quaternius (CC0), via Touhid-HZ/shooter-asset-library
+PkCoin.glb: Kenney (CC0), via Touhid-HZ/shooter-asset-library
