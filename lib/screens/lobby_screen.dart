@@ -211,11 +211,6 @@ class _LobbyScreenState extends State<LobbyScreen> {
   Widget _lobby() {
     final players = net.players.values.toList()..sort((a, b) => a.id.compareTo(b.id));
     final me = net.me;
-    final colorCounts = <int, int>{};
-    for (final p in players) {
-      colorCounts[p.color] = (colorCounts[p.color] ?? 0) + 1;
-    }
-    final dupColors = colorCounts.values.any((c) => c > 1);
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -236,13 +231,6 @@ class _LobbyScreenState extends State<LobbyScreen> {
                     ],
                   ),
                 ),
-                if (players.length > 2)
-                  Text(
-                    dupColors
-                        ? '⚠ Aynı renkte oyuncular var! Vurulan kişi tişört renginden tanınır, renkleri farklı seçin.'
-                        : 'Herkes seçtiği renkte tişört / yelek giysin: vurulan kişi bu renkten tanınır.',
-                    style: hud(11, color: dupColors ? AppColors.red : AppColors.yellow, weight: FontWeight.w600, spacing: 0.3),
-                  ),
               ],
             ),
           ),
@@ -256,37 +244,6 @@ class _LobbyScreenState extends State<LobbyScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('RENGİN (tişörtünle aynı olsun)', style: hud(12, color: AppColors.dim)),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    children: [
-                      for (var i = 0; i < playerColors.length; i++)
-                        GestureDetector(
-                          onTap: () {
-                            GameSettings.I.colorIndex = i;
-                            GameSettings.I.save();
-                            net.updateProfile(color: i);
-                            Sfx.I.play('ui');
-                          },
-                          child: Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: playerColors[i],
-                              border: Border.all(
-                                color: me?.color == i ? Colors.white : Colors.transparent,
-                                width: 3,
-                              ),
-                              boxShadow: me?.color == i ? [BoxShadow(color: playerColors[i], blurRadius: 12)] : null,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
                   Text('SİLAHIN', style: hud(12, color: AppColors.dim)),
                   const SizedBox(height: 6),
                   Row(
@@ -411,10 +368,6 @@ class _LobbyScreenState extends State<LobbyScreen> {
       children: [
         Text('KURALLAR', style: hud(14)),
         const SizedBox(height: 6),
-        _optionRow<String>('Mod', const ['ffa', 'team'], const ['Herkes Tek', 'Takım'], r.mode, (v) {
-          final n = copy()..mode = v;
-          net.setRules(n);
-        }),
         _optionRow<int>('Süre', const [3, 5, 10], const ['3 dk', '5 dk', '10 dk'], r.minutes, (v) {
           final n = copy()..minutes = v;
           net.setRules(n);

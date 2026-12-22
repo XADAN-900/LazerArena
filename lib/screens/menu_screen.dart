@@ -184,26 +184,6 @@ class _MenuScreenState extends State<MenuScreen> {
                     maxLength: 14,
                     decoration: const InputDecoration(labelText: 'Oyuncu adı', isDense: true),
                   ),
-                  Text('Renk (giydiğin tişört rengi)', style: hud(12, color: AppColors.dim)),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      for (var i = 0; i < playerColors.length; i++)
-                        GestureDetector(
-                          onTap: () => setLocal(() => s.colorIndex = i),
-                          child: Container(
-                            width: 34,
-                            height: 34,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: playerColors[i],
-                              border: Border.all(color: s.colorIndex == i ? Colors.white : Colors.transparent, width: 3),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
                   const SizedBox(height: 8),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
@@ -292,7 +272,7 @@ class _MenuScreenState extends State<MenuScreen> {
             child: Text(
               '1) Birbirinize 300 m yakında olun. İnternet (mobil veri) yeter, ortak Wi-Fi gerekmez.\n\n'
               '2) Bir kişi "ODA KUR"a bassın ve ekrandaki ODA KODU\'nu arkadaşlarına söylesin. Diğerleri "ODAYA KATIL"da kodu yazsın.\n\n'
-              '3) Her oyuncu kendi rengini seçsin ve mümkünse o renkte tişört/yelek giysin. 2 kişilik düelloda buna gerek yok.\n\n'
+              '3) Herkes herkese karşı oynar; renk veya takım seçimi yok.\n\n'
               '4) Telefonu yatay tut. Rakibine nişan al ve ateş et; vuruşlar konumuna göre hesaplanır.\n\n'
               '5) Kafaya isabet daha çok hasar verir. Canın biterse birkaç saniye sonra yeniden doğarsın.\n\n'
               '6) Silahlar: 9mm Tabanca (dengeli), Piyade Tüfeği (basılı tut, seri atış), Nişancı Tüfeği (dürbünlü, tek atışta büyük hasar).\n\n'

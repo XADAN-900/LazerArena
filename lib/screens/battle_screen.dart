@@ -382,29 +382,8 @@ class _BattleScreenState extends State<BattleScreen> with WidgetsBindingObserver
       final p = net.players[cached];
       if (p != null && p.id != net.myId) return p;
     }
-    final colorKnown = body.hasColor && body.sat > 0.22 && body.val > 0.12;
-    if (!colorKnown) {
-      _hint('RENK TANINAMADI – rakibin tişörtü görünsün');
-      return null;
-    }
-    NetPlayer? best;
-    var bestD = 1e9;
-    for (final p in others) {
-      final d = hueDistance(body.hue, HSVColor.fromColor(playerColor(p.color)).hue);
-      if (d < bestD) {
-        bestD = d;
-        best = p;
-      }
-    }
-    if (bestD > 50) {
-      _hint('RENK EŞLEŞMEDİ');
-      return null;
-    }
-    if (best != null) {
-      body.playerId = best.id;
-      body.playerAt = nowMs;
-    }
-    return best;
+    _hint('KONUM / PUSULA BULUNAMADI – rakibin yönüne dön');
+    return null;
   }
 
   void _switchWeapon() {
