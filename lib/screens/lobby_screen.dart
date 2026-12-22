@@ -186,16 +186,16 @@ class _LobbyScreenState extends State<LobbyScreen> {
               children: [
                 Text('ODA KODUYLA KATIL', style: hud(18, color: AppColors.green)),
                 const SizedBox(height: 4),
-                Text('Mobil veri veya farklı Wi-Fi olur. Arkadaşının ekranındaki 5 harfli kodu yaz.',
+                Text('Mobil veri veya farklı Wi-Fi olur. Arkadaşının ekranındaki 4 harfli kodu yaz.',
                     style: hud(11, color: AppColors.dim, weight: FontWeight.w500, spacing: 0.3)),
                 const SizedBox(height: 12),
                 TextField(
                   controller: _code,
                   textCapitalization: TextCapitalization.characters,
                   textAlign: TextAlign.center,
-                  maxLength: 6,
+                  maxLength: 4,
                   style: hud(26, weight: FontWeight.w700, spacing: 6),
-                  decoration: const InputDecoration(hintText: 'K7M2P', isDense: true, counterText: ''),
+                  decoration: const InputDecoration(hintText: 'Kodu girin', isDense: true, counterText: ''),
                   onSubmitted: _joinCode,
                 ),
                 const SizedBox(height: 12),
@@ -222,7 +222,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('OYUNCULAR (${players.length}/6)', style: hud(15)),
+                Text('OYUNCULAR (${players.length}/4)', style: hud(15)),
                 const SizedBox(height: 8),
                 Expanded(
                   child: ListView(

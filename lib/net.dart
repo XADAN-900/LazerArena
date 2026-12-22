@@ -212,7 +212,7 @@ class NetGame extends ChangeNotifier {
 
   void _startRelayHost() {
     final r = Random();
-    roomCode = List.generate(5, (_) => _alphabet[r.nextInt(_alphabet.length)]).join();
+    roomCode = List.generate(4, (_) => _alphabet[r.nextInt(_alphabet.length)]).join();
     relayState = 'connecting';
     final relay = Relay(_onRelayMsg);
     _relay = relay;
@@ -295,7 +295,7 @@ class NetGame extends ChangeNotifier {
       }
     }
     if (inGame) return 'Oyun şu an devam ediyor';
-    if (players.length >= 6) return 'Oda dolu (en fazla 6 oyuncu)';
+    if (players.length >= 4) return 'Oda dolu (en fazla 4 oyuncu)';
     return null;
   }
 
