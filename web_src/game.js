@@ -95,6 +95,8 @@ function loadModel(name) {
     undefined, (e) => { console.error('model', name, e); loadedCount++; res(); }));
 }
 /** Silah modelini merkezle, boyla, namlu -Z'ye bakacak şekilde bir grup döndür. */
+// CEPHE: kaynak modelde pivotu kaymış parçalar (metre, silah çerçevesinde)
+const PARTOFF = { Luger: { Clip: [0.05, 0, -0.068] }, Sniper: { Magazine: [0, 0.012, 0] } };
 function normGun(name, len, flip) {
   const g = models[name]; if (!g) return null;
   const obj = SkeletonUtils.clone(g.scene);
@@ -103,9 +105,21 @@ function normGun(name, len, flip) {
   const k = len / Math.max(size.x, size.y, size.z);
   const c = box.getCenter(new THREE.Vector3());
   obj.position.sub(c);
-  const wrap = new THREE.Group(); wrap.add(obj); wrap.scale.setScalar(k); if (flip) wrap.rotation.y = Math.PI;
+  const wrap = new THREE.Group(); wrap.add(obj); wrap.scale.setScalar(k); wrap.rotation.order = 'YXZ'; if (flip) wrap.rotation.y = Math.PI; if (name === 'Sniper') wrap.rotation.x = -10.4 * Math.PI / 180;
   const root = new THREE.Group(); root.add(wrap);
   root.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.material = o.material.clone(); } });
+  // CEPHE modelleri: şarjör / pompa gövdeden ayrı parça, kendi merkezinde döner
+  const parts = {}; root.updateMatrixWorld(true);
+  for (const nm of ['Magazine', 'Clip', 'Fore_Stock']) {
+    let part = null; root.traverse((o) => { if (!part && o.isMesh && o.name === nm) part = o; });
+    if (!part) continue;
+    const geo = part.geometry.clone(); geo.applyMatrix4(part.matrixWorld); geo.computeBoundingBox();
+    const po = PARTOFF[name] && PARTOFF[name][nm]; if (po) { geo.translate(po[0] * k, po[1] * k, po[2] * k); geo.computeBoundingBox(); }
+    const c = geo.boundingBox.getCenter(new THREE.Vector3()); geo.translate(-c.x, -c.y, -c.z);
+    const me = new THREE.Mesh(geo, part.material); me.position.copy(c); me.frustumCulled = false;
+    part.parent.remove(part); root.add(me); parts[nm] = me;
+  }
+  root.userData.parts = parts;
   return root;
 }
 
@@ -190,15 +204,21 @@ const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t
 function setupReloadParts(grp, w) {
   const u = grp.userData, pistol = w.id === 'Luger';
   u.kind = pistol ? 'pistol' : (w.id === 'Shotgun' ? 'shotgun' : 'rifle');
-  u.magRest = V3(...MAGREST[w.id]);
+  const P = grp.children[0].userData.parts || {}, real = P.Magazine || P.Clip;
+  u.magRest = real ? real.position.clone() : V3(...MAGREST[w.id]); u.realMag = !!real;
+  if (P.Fore_Stock) { u.pump = P.Fore_Stock; u.pumpZ = u.pump.position.z; }
   u.lhRest = V3(...(w.lg || [0, -0.05, -0.1]));
   u.lhZ = u.lhRest.z; u.lhY = u.lhRest.y; u.port = V3(0, -0.04, 0.0);
   u.lh = new THREE.Group(); u.lh.position.copy(u.lhRest); u.lh.visible = false; grp.add(u.lh);
   const mg = pistol ? [0.022, 0.07, 0.032] : [0.03, 0.11, 0.05];
-  u.mag = new THREE.Mesh(new THREE.BoxGeometry(...mg), MAGMAT); u.mag.visible = false; u.mag.renderOrder = 11; u.mag.frustumCulled = false; grp.add(u.mag);
+  if (real) u.mag = real; else { u.mag = new THREE.Mesh(new THREE.BoxGeometry(...mg), MAGMAT); u.mag.visible = false; u.mag.renderOrder = 11; u.mag.frustumCulled = false; grp.add(u.mag); }
   u.shell = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.035, 8), new THREE.MeshStandardMaterial({ color: 0xb02a20, roughness: 0.5 })); u.shell.visible = false; u.shell.rotation.x = Math.PI / 2; u.shell.frustumCulled = false; grp.add(u.shell);
 }
-function resetReloadParts(vm) { const u = vm.userData; if (!u.lh) return; u.lh.visible = false; u.mag.visible = false; u.shell.visible = false; }
+function resetReloadParts(vm) {
+  const u = vm.userData; if (!u.lh) return; u.lh.visible = false; u.shell.visible = false;
+  if (u.realMag) { u.mag.visible = true; u.mag.position.copy(u.magRest); } else u.mag.visible = false;
+  if (u.pump) u.pump.position.z = u.pumpZ;
+}
 function magPose(vm, k, out) {
   const u = vm.userData, mr = u.magRest, lr = u.lhRest, big = u.kind === 'pistol' ? 0.7 : 1;
   const grip = V3(mr.x, mr.y - 0.05, mr.z + 0.03), pulled = grip.clone().add(V3(0, -0.2 * big, 0)), below = V3(mr.x - 0.05, mr.y - 0.46, mr.z + 0.12), raise = grip.clone().add(V3(0, -0.12 * big, 0));
@@ -207,12 +227,12 @@ function magPose(vm, k, out) {
   const a = wp[i], b = wp[i + 1], t = sm(a[0], b[0], k);
   u.lh.visible = true; u.lh.position.set(lerp(a[1].x, b[1].x, t), lerp(a[1].y, b[1].y, t), lerp(a[1].z, b[1].z, t));
   const off = V3(mr.x - grip.x, mr.y - grip.y, mr.z - grip.z);
-  if (k < 0.16) u.mag.visible = false;
+  if (k < 0.16) { u.mag.visible = u.realMag; u.mag.position.copy(mr); }
   else if (k < 0.32) { u.mag.visible = true; u.mag.position.copy(u.lh.position).add(off); }
   else if (k < 0.44) { u.mag.visible = true; u.mag.position.set(mr.x, mr.y - 0.2 * big - ((k - 0.32) / 0.12) * 0.5, mr.z); }
   else if (k < 0.58) u.mag.visible = false;
   else if (k < 0.84) { u.mag.visible = true; u.mag.position.copy(u.lh.position).add(off); }
-  else u.mag.visible = false;
+  else { u.mag.visible = u.realMag; u.mag.position.copy(mr); }
   const tilt = sm(0, 0.14, k) - sm(0.86, 1, k);
   out.rz += -0.42 * tilt; out.rx += 0.12 * tilt; out.py += 0.015 * tilt; out.pz += 0.05 * Math.sin(clamp((k - 0.88) / 0.1, 0, 1) * Math.PI);
 }
@@ -233,6 +253,7 @@ function shellPose(vm, t, need, out) {
     const k = (t - loadEnd) / 0.55, back = sm(0, 0.4, k) - sm(0.5, 0.9, k);
     const tl = 1 - sm(0, 0.2, k); out.rz += -0.5 * tl; out.rx += 0.2 * tl;
     u.lh.position.set(0, lerp(-0.3, u.lhY, sm(0, 0.25, k)), u.lhZ + 0.095 * back); out.pz += 0.02 * back;
+    if (u.pump) u.pump.position.z = u.pumpZ + 0.095 * back;
   }
 }
 function reloadPose(vm, w, out) {
