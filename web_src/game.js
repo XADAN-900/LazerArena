@@ -181,11 +181,71 @@ function makeHand(kind, at, side) {
   g.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
   return g;
 }
+// ------------------------------------------------------------------ şarjör değiştirme (CEPHE reload sistemi, bu modele uyarlandı)
+const MAGREST = { Luger: [0, -0.07, 0.045], AK47: [0, -0.11, -0.03], M4A1: [0, -0.11, -0.02], Shotgun: [0, -0.04, 0.0], Sniper: [0, -0.09, -0.02] };
+const MAGMAT = new THREE.MeshStandardMaterial({ color: 0x1a1b1d, roughness: 0.6, metalness: 0.55 });
+const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const lerp = (a, b, t) => a + (b - a) * t;
+const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+function setupReloadParts(grp, w) {
+  const u = grp.userData, pistol = w.id === 'Luger';
+  u.kind = pistol ? 'pistol' : (w.id === 'Shotgun' ? 'shotgun' : 'rifle');
+  u.magRest = V3(...MAGREST[w.id]);
+  u.lhRest = V3(...(w.lg || [0, -0.05, -0.1]));
+  u.lhZ = u.lhRest.z; u.lhY = u.lhRest.y; u.port = V3(0, -0.04, 0.0);
+  u.lh = makeHand('under', [0, 0, 0], 1); u.lh.position.copy(u.lhRest); u.lh.visible = false; grp.add(u.lh);
+  const mg = pistol ? [0.022, 0.07, 0.032] : [0.03, 0.11, 0.05];
+  u.mag = new THREE.Mesh(new THREE.BoxGeometry(...mg), MAGMAT); u.mag.visible = false; u.mag.renderOrder = 11; u.mag.frustumCulled = false; grp.add(u.mag);
+  u.shell = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.035, 8), new THREE.MeshStandardMaterial({ color: 0xb02a20, roughness: 0.5 })); u.shell.visible = false; u.shell.rotation.x = Math.PI / 2; u.shell.frustumCulled = false; grp.add(u.shell);
+}
+function resetReloadParts(vm) { const u = vm.userData; if (!u.lh) return; u.lh.visible = false; u.mag.visible = false; u.shell.visible = false; }
+function magPose(vm, k, out) {
+  const u = vm.userData, mr = u.magRest, lr = u.lhRest, big = u.kind === 'pistol' ? 0.7 : 1;
+  const grip = V3(mr.x, mr.y - 0.05, mr.z + 0.03), pulled = grip.clone().add(V3(0, -0.2 * big, 0)), below = V3(mr.x - 0.05, mr.y - 0.46, mr.z + 0.12), raise = grip.clone().add(V3(0, -0.12 * big, 0));
+  const wp = [[0, lr], [0.16, grip], [0.32, pulled], [0.45, below], [0.58, below], [0.74, raise], [0.84, grip], [1, lr]];
+  let i = 0; while (i < wp.length - 2 && k > wp[i + 1][0]) i++;
+  const a = wp[i], b = wp[i + 1], t = sm(a[0], b[0], k);
+  u.lh.visible = true; u.lh.position.set(lerp(a[1].x, b[1].x, t), lerp(a[1].y, b[1].y, t), lerp(a[1].z, b[1].z, t));
+  const off = V3(mr.x - grip.x, mr.y - grip.y, mr.z - grip.z);
+  if (k < 0.16) u.mag.visible = false;
+  else if (k < 0.32) { u.mag.visible = true; u.mag.position.copy(u.lh.position).add(off); }
+  else if (k < 0.44) { u.mag.visible = true; u.mag.position.set(mr.x, mr.y - 0.2 * big - ((k - 0.32) / 0.12) * 0.5, mr.z); }
+  else if (k < 0.58) u.mag.visible = false;
+  else if (k < 0.84) { u.mag.visible = true; u.mag.position.copy(u.lh.position).add(off); }
+  else u.mag.visible = false;
+  const tilt = sm(0, 0.14, k) - sm(0.86, 1, k);
+  out.rz += -0.42 * tilt; out.rx += 0.12 * tilt; out.py += 0.015 * tilt; out.pz += 0.05 * Math.sin(clamp((k - 0.88) / 0.1, 0, 1) * Math.PI);
+}
+function shellPose(vm, t, need, out) {
+  const u = vm.userData, loadEnd = need * 0.5 + 0.1; u.mag.visible = false; u.lh.visible = true;
+  if (t < loadEnd) {
+    const c = ((t % 0.5) / 0.5), port = u.port, low = port.clone().add(V3(0, -0.17, -0.29)), rest = u.lhRest;
+    let p;
+    if (t < 0.12) p = rest.clone().lerp(low, sm(0, 0.12, t));
+    else if (c < 0.25) p = low.clone();
+    else if (c < 0.5) p = low.clone().lerp(port, sm(0.25, 0.5, c));
+    else if (c < 0.72) p = port.clone().add(V3(0, 0.035 * Math.sin(((c - 0.5) / 0.22) * Math.PI), 0, 0));
+    else p = port.clone().lerp(low, sm(0.72, 1, c));
+    u.lh.position.copy(p); u.shell.position.copy(p); u.shell.visible = c > 0.12 && c < 0.62;
+    const tl = sm(0, 0.12, t); out.rz += -0.5 * tl; out.rx += 0.2 * tl; out.py += 0.01 * tl;
+  } else {
+    u.shell.visible = false;
+    const k = (t - loadEnd) / 0.55, back = sm(0, 0.4, k) - sm(0.5, 0.9, k);
+    const tl = 1 - sm(0, 0.2, k); out.rz += -0.5 * tl; out.rx += 0.2 * tl;
+    u.lh.position.set(0, lerp(-0.3, u.lhY, sm(0, 0.25, k)), u.lhZ + 0.095 * back); out.pz += 0.02 * back;
+  }
+}
+function reloadPose(vm, w, out) {
+  const u = vm.userData; if (!u.lh) return;
+  const t = (performance.now() - S.reloadT0) / 1000;
+  if (u.kind === 'shotgun') shellPose(vm, t, S.reloadNeed || 1, out); else magPose(vm, clamp(t / (S.reloadDur / 1000), 0, 1), out);
+}
 function buildViewmodel() {
   if (viewmodel) vmRoot.remove(viewmodel);
   const w = WEAPONS[S.wi]; const root = normGun(w.id, w.len, w.flip); if (!root) return;
   const grp = new THREE.Group(); grp.add(root);
   grp.position.set(...w.pos);
+  setupReloadParts(grp, w);
   grp.traverse((o) => { if (o.isMesh) o.renderOrder = 10; });
   vmRoot.add(grp); viewmodel = grp; grp.userData.base = grp.position.clone();
   if (flashSprite) flashSprite.parent && flashSprite.parent.remove(flashSprite);
@@ -559,8 +619,9 @@ function killSoldier(s, head) {
 function reload() {
   const w = WEAPONS[S.wi]; if (S.reloading || S.ammo[S.wi] >= w.mag || S.over) return;
   if (S.res[S.wi] <= 0) { banner('MERMİ BİTTİ! HAVADAKİ MERMİ KUTUSUNU VUR'); play('empty', 0.8); return; }
-  S.reloading = true; play(w.rel, 0.9); S.reloadT0 = performance.now(); S.reloadDur = w.relMs;
-  const wi = S.wi; setTimeout(() => { S.reloading = false; const n = Math.min(w.mag - S.ammo[wi], S.res[wi]); S.ammo[wi] += n; S.res[wi] -= n; hud(); }, w.relMs);
+  S.reloading = true; play(w.rel, 0.9); S.reloadT0 = performance.now();
+  S.reloadNeed = Math.max(1, Math.min(w.mag - S.ammo[S.wi], S.res[S.wi])); S.reloadDur = w.id === 'Shotgun' ? 100 + S.reloadNeed * 500 + 650 : w.relMs;
+  const wi = S.wi, tok = (S.reloadTok = (S.reloadTok || 0) + 1); setTimeout(() => { if (S.reloadTok !== tok || !S.reloading) return; S.reloading = false; const n = Math.min(w.mag - S.ammo[wi], S.res[wi]); S.ammo[wi] += n; S.res[wi] -= n; hud(); }, S.reloadDur);
 }
 function switchWeapon() {
   if (S.over) return; S.wi = (S.wi + 1) % WEAPONS.length; setZoom(false); S.reloading = false; buildViewmodel(); play('empty', 0.6); hud();
@@ -746,7 +807,7 @@ function frame() {
   if (viewmodel) {
     const b = viewmodel.userData.base, w = WEAPONS[S.wi];
     recoilT = Math.max(0, recoilT - dt * 9); const r = recoilT * recoilT;
-    const prog = S.reloading ? Math.min(1, (performance.now() - S.reloadT0) / S.reloadDur) : 0; const dip = S.reloading ? Math.sin(prog * Math.PI) : 0;
+    const rOut = { rx: 0, rz: 0, py: 0, pz: 0 }; if (S.reloading) reloadPose(viewmodel, w, rOut); else resetReloadParts(viewmodel);
     S.ads += ((S.zoomed ? 1 : 0) - S.ads) * Math.min(1, dt * 11);
     const zf = w.zoom > 1 ? w.zoom : 1.3, fovT = BASE_FOV / (1 + (zf - 1) * S.ads);
     if (Math.abs(camera.fov - fovT) > 0.02) { camera.fov = fovT; camera.updateProjectionMatrix(); }
@@ -757,8 +818,8 @@ function frame() {
     S.pYaw = fyN; S.pPitch = pN; const decay = Math.exp(-dt * 7); S.lagX = (S.lagX || 0) * decay; S.lagY = (S.lagY || 0) * decay;
     const idle = 1 - S.ads * 0.8, bx = Math.sin(t * 1.4) * 0.0022 * idle, by = Math.sin(t * 2.1) * 0.0026 * idle;
     const ax = b.x * (1 - S.ads) + S.ads * 0.0, ay = b.y + (-0.088 - b.y) * S.ads, az = b.z - S.ads * 0.05;
-    viewmodel.position.set(ax + bx + (S.lagX || 0) * idle + kick * r * 0.01, ay + by + (S.lagY || 0) * idle - dip * 0.24, az + r * 0.07 * w.recoil + dip * 0.05);
-    viewmodel.rotation.set(r * 0.12 * w.recoil + dip * 0.75 + (S.lagY || 0) * 1.2, kick * r * 0.04 + (S.lagX || 0) * 1.5, dip * -0.5 - (S.lagX || 0) * 1.0);
+    viewmodel.position.set(ax + bx + (S.lagX || 0) * idle + kick * r * 0.01, ay + by + (S.lagY || 0) * idle + rOut.py, az + r * 0.07 * w.recoil + rOut.pz);
+    viewmodel.rotation.set(r * 0.12 * w.recoil + rOut.rx + (S.lagY || 0) * 1.2, kick * r * 0.04 + (S.lagX || 0) * 1.5, rOut.rz - (S.lagX || 0) * 1.0);
     flashT = Math.max(0, flashT - dt); if (flashSprite) { flashSprite.material.opacity = flashT > 0 ? 1 : 0; flashSprite.material.rotation = Math.random() * 6.28; } camLight.intensity = flashT > 0 ? 6 : 0;
   }
   updateListener(); updatePickups(dt);
