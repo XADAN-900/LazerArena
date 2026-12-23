@@ -14,11 +14,11 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const CAM_H = 1.45;
 const BASE_FOV = 62;
 const WEAPONS = [
-  { id: 'Luger',   name: 'LUGER P08', sfx: 'shot_pistol', rel: 'reload_pistol', dmg: 24, mag: 8,  rate: 0.24,  auto: false, head: 1.8, recoil: 0.7, zoom: 1, len: 0.30, pos: [0.14, -0.13, -0.50], rg: [0, -0.075, 0.09], lg: null, relMs: 1300, flip: true, cost: 0 },
-  { id: 'AK47',    name: 'AK-47',     sfx: 'shot_rifle',  rel: 'reload_rifle',  dmg: 14, mag: 30, rate: 0.115, auto: true,  head: 1.6, recoil: 0.5, zoom: 1, len: 0.78, pos: [0.15, -0.16, -0.68], rg: [0, -0.08, 0.14], lg: [0, -0.045, -0.22], relMs: 2000, cost: 0 },
-  { id: 'M4A1',    name: 'M4A1',      sfx: 'shot_rifle',  rel: 'reload_rifle',  dmg: 12, mag: 30, rate: 0.09,  auto: true,  head: 1.6, recoil: 0.4, zoom: 1, len: 0.74, pos: [0.15, -0.16, -0.68], rg: [0, -0.08, 0.13], lg: [0, -0.045, -0.20], relMs: 2000, cost: 0 },
+  { id: 'Luger',   name: 'LUGER P08', sfx: 'shot_pistol', rel: 'reload_pistol', dmg: 24, mag: 8,  rate: 0.24,  auto: false, head: 1.8, recoil: 0.7, zoom: 1, len: 0.30, pos: [0.14, -0.13, -0.50], rg: [0, -0.075, 0.09], lg: null, relMs: 680, flip: true, cost: 0 },
+  { id: 'AK47',    name: 'AK-47',     sfx: 'shot_rifle',  rel: 'reload_rifle',  dmg: 14, mag: 30, rate: 0.115, auto: true,  head: 1.6, recoil: 0.5, zoom: 1, len: 0.78, pos: [0.15, -0.16, -0.68], rg: [0, -0.08, 0.14], lg: [0, -0.045, -0.22], relMs: 1080, cost: 0 },
+  { id: 'M4A1',    name: 'M4A1',      sfx: 'shot_rifle',  rel: 'reload_rifle',  dmg: 12, mag: 30, rate: 0.09,  auto: true,  head: 1.6, recoil: 0.4, zoom: 1, len: 0.74, pos: [0.15, -0.16, -0.68], rg: [0, -0.08, 0.13], lg: [0, -0.045, -0.20], relMs: 1040, cost: 0 },
   { id: 'Shotgun', name: 'POMPALI',   sfx: 'shot_sniper', rel: 'reload_sniper', dmg: 65, mag: 6,  rate: 0.85,  auto: false, head: 1.4, recoil: 0.9, zoom: 1, len: 0.80, pos: [0.15, -0.16, -0.68], rg: [0, -0.08, 0.15], lg: [0, -0.05, -0.22], relMs: 2400, cost: 0 },
-  { id: 'Sniper',  name: 'NİŞANCI',   sfx: 'shot_sniper', rel: 'reload_sniper', dmg: 60, mag: 5,  rate: 1.45,  auto: false, head: 2.0, recoil: 1.0, zoom: 3, len: 0.88, pos: [0.15, -0.165, -0.72], rg: [0, -0.07, 0.16], lg: [0, -0.04, -0.20], relMs: 2600, cost: 0 },
+  { id: 'Sniper',  name: 'NİŞANCI',   sfx: 'shot_sniper', rel: 'reload_sniper', dmg: 60, mag: 5,  rate: 1.45,  auto: false, head: 2.0, recoil: 1.0, zoom: 3, len: 0.88, pos: [0.15, -0.165, -0.72], rg: [0, -0.07, 0.16], lg: [0, -0.04, -0.20], relMs: 1380, cost: 0 },
 ];
 const POWERS = {
   shield:  { cost: 300, cd: 18, dur: 6 },
@@ -258,7 +258,7 @@ function shellPose(vm, t, need, out) {
 }
 function reloadPose(vm, w, out) {
   const u = vm.userData; if (!u.lh) return;
-  const t = (performance.now() - S.reloadT0) / 1000;
+  const t = window.__ft !== undefined ? window.__ft : (performance.now() - S.reloadT0) / 1000;
   if (u.kind === 'shotgun') shellPose(vm, t, S.reloadNeed || 1, out); else magPose(vm, clamp(t / (S.reloadDur / 1000), 0, 1), out);
 }
 function buildViewmodel() {

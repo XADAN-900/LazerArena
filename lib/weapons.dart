@@ -33,6 +33,11 @@ class Weapon {
   /// Görselin sol kenarının ekran ortasına uzaklığı (720 birimlik yükseklik üzerinden).
   final double ox;
 
+  /// Şarjör değiştirme karelerinin (CEPHE animasyonu, 3D'den alınmış) kutusu: 720 birimlik referansta sol/üst/en/boy.
+  final Rect rl;
+
+  String reloadFrame(int i) => image.replaceFirst('vm3d_', 'rl_').replaceFirst('.png', '_$i.webp');
+
   const Weapon({
     required this.name,
     required this.sfx,
@@ -53,8 +58,11 @@ class Weapon {
     required this.casingDelay,
     this.scale = 1.0,
     this.ox = 0,
+    required this.rl,
   });
 }
+
+const int kReloadFrames = 18;
 
 const List<Weapon> weapons = <Weapon>[
   Weapon(
@@ -65,7 +73,7 @@ const List<Weapon> weapons = <Weapon>[
     damage: 24,
     mag: 8,
     fireDelay: Duration(milliseconds: 240),
-    reload: Duration(milliseconds: 1300),
+    reload: Duration(milliseconds: 680),
     automatic: false,
     headMultiplier: 1.8,
     zoom: 1.0,
@@ -76,6 +84,7 @@ const List<Weapon> weapons = <Weapon>[
     src: Size(122.5, 239.5),
     scale: 1.0,
     ox: 143.5,
+    rl: Rect.fromLTWH(92.0, 390.0, 224.7, 330.0),
     casingDelay: Duration(milliseconds: 380),
   ),
   Weapon(
@@ -86,7 +95,7 @@ const List<Weapon> weapons = <Weapon>[
     damage: 14,
     mag: 30,
     fireDelay: Duration(milliseconds: 115),
-    reload: Duration(milliseconds: 2100),
+    reload: Duration(milliseconds: 1080),
     automatic: true,
     headMultiplier: 1.6,
     zoom: 1.0,
@@ -97,6 +106,7 @@ const List<Weapon> weapons = <Weapon>[
     src: Size(254.5, 334.0),
     scale: 1.0,
     ox: 74.0,
+    rl: Rect.fromLTWH(-14.7, 350.0, 428.0, 370.0),
     casingDelay: Duration(milliseconds: 420),
   ),
   Weapon(
@@ -107,7 +117,7 @@ const List<Weapon> weapons = <Weapon>[
     damage: 12,
     mag: 30,
     fireDelay: Duration(milliseconds: 90),
-    reload: Duration(milliseconds: 2000),
+    reload: Duration(milliseconds: 1040),
     automatic: true,
     headMultiplier: 1.6,
     zoom: 1.0,
@@ -118,6 +128,7 @@ const List<Weapon> weapons = <Weapon>[
     src: Size(235.5, 325.0),
     scale: 1.0,
     ox: 76.5,
+    rl: Rect.fromLTWH(-0.7, 362.7, 394.0, 357.3),
     casingDelay: Duration(milliseconds: 420),
   ),
   Weapon(
@@ -128,7 +139,7 @@ const List<Weapon> weapons = <Weapon>[
     damage: 65,
     mag: 6,
     fireDelay: Duration(milliseconds: 850),
-    reload: Duration(milliseconds: 2600),
+    reload: Duration(milliseconds: 2750),
     automatic: false,
     headMultiplier: 1.4,
     zoom: 1.0,
@@ -139,6 +150,7 @@ const List<Weapon> weapons = <Weapon>[
     src: Size(270.5, 316.5),
     scale: 1.0,
     ox: 74.0,
+    rl: Rect.fromLTWH(19.3, 358.0, 356.0, 362.0),
     casingDelay: Duration(milliseconds: 700),
   ),
   Weapon(
@@ -149,7 +161,7 @@ const List<Weapon> weapons = <Weapon>[
     damage: 60,
     mag: 5,
     fireDelay: Duration(milliseconds: 1450),
-    reload: Duration(milliseconds: 2700),
+    reload: Duration(milliseconds: 1380),
     automatic: false,
     headMultiplier: 2.0,
     zoom: 3.0,
@@ -160,6 +172,7 @@ const List<Weapon> weapons = <Weapon>[
     src: Size(266.0, 313.0),
     scale: 1.0,
     ox: 68.5,
+    rl: Rect.fromLTWH(30.0, 368.7, 360.7, 351.3),
     casingDelay: Duration(milliseconds: 1350),
   ),
 ];

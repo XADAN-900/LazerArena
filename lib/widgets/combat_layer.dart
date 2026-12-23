@@ -34,6 +34,11 @@ class CombatLayer extends StatefulWidget {
   final ValueChanged<bool>? onZoom;
   final VoidCallback? onSwitchWeapon;
 
+  static Rect reloadRect(Size s, Weapon wp) {
+    final k = s.height / 720;
+    return Rect.fromLTWH(s.width / 2 + wp.rl.left * k, s.height - (720 - wp.rl.top) * k, wp.rl.width * k, (720 - wp.rl.top) * k);
+  }
+
   static Rect gunRect(Size s, Weapon wp) {
     // Birinci şahıs: silah arkadan, namlu ileri (nişangâha) bakar, dipçik ekranın altından çıkar.
     // 3D antrenman görünümüyle aynı oran: 720 birim yükseklik referansı.
@@ -87,6 +92,12 @@ class CombatLayerState extends State<CombatLayer> with TickerProviderStateMixin 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      for (var i = 0; i < kReloadFrames; i++) {
+        precacheImage(AssetImage(widget.weapon.reloadFrame(i)), context);
+      }
+    });
     _fxTicker = createTicker(_fxStep);
   }
 
@@ -319,8 +330,9 @@ class CombatLayerState extends State<CombatLayer> with TickerProviderStateMixin 
                 builder: (context, _) {
                   final r = Curves.easeOut.transform(1 - _recoil.value) * (_recoil.isAnimating ? 1 : 0);
                   final sway = math.sin(_idle.value * 2 * math.pi);
-                  final reloadDip = reloading ? Curves.easeInOut.transform(math.sin(_reload.value * math.pi)) : 0.0;
-                  final shake = reloading ? math.sin(_reload.value * math.pi * 6) * 3 * reloadDip : 0.0;
+                  const reloadDip = 0.0;
+                  const shake = 0.0;
+                  final rf = reloading ? (_reload.value * (kReloadFrames - 1)).round().clamp(0, kReloadFrames - 1) : -1;
                   final up = _swap.isAnimating ? 1 - Curves.easeOutCubic.transform(_swap.value) : 0.0;
                   final dx = r * 26 * w.recoil + sway * 3 + _kickX * r * 6 + shake + up * gun.width * 0.18;
                   final dy = r * 34 * w.recoil + math.cos(_idle.value * 4 * math.pi) * 2 + reloadDip * gun.height * 0.45 + up * gun.height * 0.85;
@@ -331,13 +343,13 @@ class CombatLayerState extends State<CombatLayer> with TickerProviderStateMixin 
                   return Stack(
                     children: [
                       Positioned.fromRect(
-                        rect: gun.shift(Offset(dx, dy)),
+                        rect: (rf >= 0 ? CombatLayer.reloadRect(_size, w) : gun).shift(Offset(dx, dy)),
                         child: Transform.rotate(
                           angle: rot,
                           alignment: const Alignment(0.6, 0.8),
                           child: ColorFiltered(
                             colorFilter: skinFilter(GameSettings.I.skin) ?? const ColorFilter.mode(Colors.transparent, BlendMode.dst),
-                            child: Image.asset(w.image, fit: BoxFit.contain, filterQuality: FilterQuality.medium),
+                            child: Image.asset(rf >= 0 ? w.reloadFrame(rf) : w.image, fit: BoxFit.fill, gaplessPlayback: true, filterQuality: FilterQuality.medium),
                           ),
                         ),
                       ),
