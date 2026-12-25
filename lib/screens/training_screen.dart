@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:sensors_plus/sensors_plus.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
@@ -69,6 +71,43 @@ class _TrainingScreenState extends State<TrainingScreen> {
     _c?.runJavaScript('window.__setActive&&window.__setActive(${a ? 'true' : 'false'})').catchError((Object _) {});
   }
   String? _error;
+  StreamSubscription<AccelerometerEvent>? _accSub;
+  StreamSubscription<MagnetometerEvent>? _magSub;
+  List<double>? _g, _m;
+  int _lastOri = 0;
+
+  // Telefon yönünü (alpha/beta/gamma) ivmeölçer + pusuladan hesapla ve oyuna ver.
+  // WebView'in kendi yön sensörü çalışmazsa oyun bunu kullanır.
+  void _startOri() {
+    List<double> lp(List<double>? o, double x, double y, double z, double k) =>
+        o == null ? [x, y, z] : [o[0] + (x - o[0]) * k, o[1] + (y - o[1]) * k, o[2] + (z - o[2]) * k];
+    _magSub = magnetometerEventStream(samplingPeriod: SensorInterval.gameInterval).listen((e) {
+      _m = lp(_m, e.x, e.y, e.z, 0.2);
+    }, onError: (Object _) {});
+    _accSub = accelerometerEventStream(samplingPeriod: SensorInterval.gameInterval).listen((e) {
+      _g = lp(_g, e.x, e.y, e.z, 0.3);
+      final g = _g!, m = _m;
+      final now = DateTime.now().millisecondsSinceEpoch;
+      if (m == null || now - _lastOri < 25) return;
+      _lastOri = now;
+      // Android getRotationMatrix: satırlar = doğu, kuzey, yukarı (cihaz koordinatında)
+      var ex = m[1] * g[2] - m[2] * g[1], ey = m[2] * g[0] - m[0] * g[2], ez = m[0] * g[1] - m[1] * g[0];
+      final en = math.sqrt(ex * ex + ey * ey + ez * ez), gn = math.sqrt(g[0] * g[0] + g[1] * g[1] + g[2] * g[2]);
+      if (en < 0.1 || gn < 0.1) return;
+      ex /= en; ey /= en; ez /= en;
+      final ux = g[0] / gn, uy = g[1] / gn, uz = g[2] / gn;
+      final nx = uy * ez - uz * ey, ny = uz * ex - ux * ez; // kuzey = yukarı x doğu
+      final r01 = ey, r11 = ny, r20 = ux, r21 = uy, r22 = uz;
+      double deg(double r) => r * 180 / math.pi;
+      var a = deg(math.atan2(-r01, r11));
+      if (a < 0) a += 360;
+      final b = deg(math.asin(r21.clamp(-1.0, 1.0)));
+      final gm = deg(math.atan2(-r20, r22));
+      // nx kullanılmadı ama kuzey bileşeni r10/r11 için gerekli değil
+      if (nx.isNaN) return;
+      _c?.runJavaScript('window.__ori&&window.__ori(${a.toStringAsFixed(2)},${b.toStringAsFixed(2)},${gm.toStringAsFixed(2)})').catchError((Object _) {});
+    }, onError: (Object _) {});
+  }
 
   @override
   void initState() {
@@ -76,6 +115,7 @@ class _TrainingScreenState extends State<TrainingScreen> {
     Sfx.I.appActive.addListener(_onActive);
     WakelockPlus.enable().catchError((Object _) {});
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    _startOri();
     _boot();
   }
 
@@ -121,6 +161,8 @@ class _TrainingScreenState extends State<TrainingScreen> {
 
   @override
   void dispose() {
+    _accSub?.cancel();
+    _magSub?.cancel();
     Sfx.I.appActive.removeListener(_onActive);
     WakelockPlus.disable().catchError((Object _) {});
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);

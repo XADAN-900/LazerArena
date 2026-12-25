@@ -139,8 +139,11 @@ const look = { yaw: 0, pitch: 0, dyaw: 0 };
 let calibUntil = 0, haveOri = false, ori = { a: 0, b: 90, g: 0 }, aOff = null;
 const zee = new THREE.Vector3(0, 0, 1), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5));
 const eul = new THREE.Euler(), qt = new THREE.Quaternion(); let qInit = false;
-function onOri(e) { if (e.alpha == null) return; haveOri = true; ori = { a: e.alpha, b: e.beta, g: e.gamma }; }
+let nativeOri = false;
+function onOri(e) { if (e.alpha == null) return; nativeOri = true; haveOri = true; ori = { a: e.alpha, b: e.beta, g: e.gamma }; }
 addEventListener('deviceorientation', onOri);
+// WebView sensörü yoksa Flutter ivmeölçer+pusuladan yön yollar
+window.__ori = (a, b, g) => { if (nativeOri) return; haveOri = true; ori = { a, b, g }; };
 function screenAngle() { return (screen.orientation && screen.orientation.angle) || (window.orientation || 0); }
 function applyOrientation() {
   if (!haveOri) { eul.set(look.pitch, look.yaw, 0, 'YXZ'); camera.quaternion.setFromEuler(eul); return; }
