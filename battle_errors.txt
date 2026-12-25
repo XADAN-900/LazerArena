@@ -1,0 +1,60 @@
+33:12-25 18:23:23.066  6038  6038 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+130:12-25 18:23:23.736  6120  6265 W YouTubeMusic: rff: java.util.concurrent.ExecutionException: qjl: Precondition check failed.
+143:12-25 18:23:23.736  6120  6265 W YouTubeMusic: Caused by: java.util.concurrent.ExecutionException: qjl: Precondition check failed.
+200:12-25 18:23:24.159  6668  6696 E flutter : [ERROR:flutter/impeller/toolkit/egl/egl.cc(56)] EGL Error: Success (12288) in ../../../flutter/impeller/toolkit/egl/display.cc:161
+201:12-25 18:23:24.159  6668  6696 E flutter : [ERROR:flutter/impeller/toolkit/egl/egl.cc(56)] EGL Error: Success (12288) in ../../../flutter/impeller/toolkit/egl/display.cc:161
+299:12-25 18:23:25.077  6668  6709 W CameraValidator: java.lang.IllegalArgumentException: No available camera can be found. Cams:1 Id:1  Lens:1 PhyId:null  Filters:1 Id:Identifier{value=java.lang.Object@2b6c13f} LensFilter:0
+313:12-25 18:23:25.077  6668  6709 W CameraX : androidx.camera.core.impl.CameraValidator$CameraIdListIncorrectException: Expected camera missing from device.
+325:12-25 18:23:25.077  6668  6709 W CameraX : Caused by: java.lang.IllegalArgumentException: No available camera can be found. Cams:1 Id:1  Lens:1 PhyId:null  Filters:1 Id:Identifier{value=java.lang.Object@2b6c13f} LensFilter:0
+654:12-25 18:23:25.653  6668  6709 W CameraValidator: java.lang.IllegalArgumentException: No available camera can be found. Cams:1 Id:1  Lens:1 PhyId:null  Filters:1 Id:Identifier{value=java.lang.Object@2b6c13f} LensFilter:0
+668:12-25 18:23:25.653  6668  6709 W CameraX : androidx.camera.core.impl.CameraValidator$CameraIdListIncorrectException: Expected camera missing from device.
+680:12-25 18:23:25.653  6668  6709 W CameraX : Caused by: java.lang.IllegalArgumentException: No available camera can be found. Cams:1 Id:1  Lens:1 PhyId:null  Filters:1 Id:Identifier{value=java.lang.Object@2b6c13f} LensFilter:0
+791:12-25 18:23:26.198  6668  6709 W CameraValidator: java.lang.IllegalArgumentException: No available camera can be found. Cams:1 Id:1  Lens:1 PhyId:null  Filters:1 Id:Identifier{value=java.lang.Object@2b6c13f} LensFilter:0
+805:12-25 18:23:26.198  6668  6709 W CameraX : androidx.camera.core.impl.CameraValidator$CameraIdListIncorrectException: Expected camera missing from device.
+817:12-25 18:23:26.198  6668  6709 W CameraX : Caused by: java.lang.IllegalArgumentException: No available camera can be found. Cams:1 Id:1  Lens:1 PhyId:null  Filters:1 Id:Identifier{value=java.lang.Object@2b6c13f} LensFilter:0
+1333:12-25 18:23:26.745  6668  6709 W CameraValidator: java.lang.IllegalArgumentException: No available camera can be found. Cams:1 Id:1  Lens:1 PhyId:null  Filters:1 Id:Identifier{value=java.lang.Object@2b6c13f} LensFilter:0
+1347:12-25 18:23:26.745  6668  6709 W CameraX : androidx.camera.core.impl.CameraValidator$CameraIdListIncorrectException: Expected camera missing from device.
+1359:12-25 18:23:26.745  6668  6709 W CameraX : Caused by: java.lang.IllegalArgumentException: No available camera can be found. Cams:1 Id:1  Lens:1 PhyId:null  Filters:1 Id:Identifier{value=java.lang.Object@2b6c13f} LensFilter:0
+1777:12-25 18:23:27.302  6668  6709 W CameraValidator: java.lang.IllegalArgumentException: No available camera can be found. Cams:1 Id:1  Lens:1 PhyId:null  Filters:1 Id:Identifier{value=java.lang.Object@2b6c13f} LensFilter:0
+1791:12-25 18:23:27.302  6668  6709 W CameraX : androidx.camera.core.impl.CameraValidator$CameraIdListIncorrectException: Expected camera missing from device.
+1803:12-25 18:23:27.302  6668  6709 W CameraX : Caused by: java.lang.IllegalArgumentException: No available camera can be found. Cams:1 Id:1  Lens:1 PhyId:null  Filters:1 Id:Identifier{value=java.lang.Object@2b6c13f} LensFilter:0
+2055:12-25 18:23:27.861  6668  6709 W CameraValidator: java.lang.IllegalArgumentException: No available camera can be found. Cams:1 Id:1  Lens:1 PhyId:null  Filters:1 Id:Identifier{value=java.lang.Object@2b6c13f} LensFilter:0
+2069:12-25 18:23:27.861  6668  6709 W CameraX : androidx.camera.core.impl.CameraValidator$CameraIdListIncorrectException: Expected camera missing from device.
+2081:12-25 18:23:27.861  6668  6709 W CameraX : Caused by: java.lang.IllegalArgumentException: No available camera can be found. Cams:1 Id:1  Lens:1 PhyId:null  Filters:1 Id:Identifier{value=java.lang.Object@2b6c13f} LensFilter:0
+2317:12-25 18:23:28.431  6668  6709 W CameraValidator: java.lang.IllegalArgumentException: No available camera can be found. Cams:1 Id:1  Lens:1 PhyId:null  Filters:1 Id:Identifier{value=java.lang.Object@2b6c13f} LensFilter:0
+2331:12-25 18:23:28.431  6668  6709 W CameraX : androidx.camera.core.impl.CameraValidator$CameraIdListIncorrectException: Expected camera missing from device.
+2343:12-25 18:23:28.431  6668  6709 W CameraX : Caused by: java.lang.IllegalArgumentException: No available camera can be found. Cams:1 Id:1  Lens:1 PhyId:null  Filters:1 Id:Identifier{value=java.lang.Object@2b6c13f} LensFilter:0
+2589:12-25 18:23:28.982  6668  6709 W CameraValidator: java.lang.IllegalArgumentException: No available camera can be found. Cams:1 Id:1  Lens:1 PhyId:null  Filters:1 Id:Identifier{value=java.lang.Object@2b6c13f} LensFilter:0
+2603:12-25 18:23:28.982  6668  6709 W CameraX : androidx.camera.core.impl.CameraValidator$CameraIdListIncorrectException: Expected camera missing from device.
+2615:12-25 18:23:28.982  6668  6709 W CameraX : Caused by: java.lang.IllegalArgumentException: No available camera can be found. Cams:1 Id:1  Lens:1 PhyId:null  Filters:1 Id:Identifier{value=java.lang.Object@2b6c13f} LensFilter:0
+2765:12-25 18:23:29.527  6668  6709 W CameraValidator: java.lang.IllegalArgumentException: No available camera can be found. Cams:1 Id:1  Lens:1 PhyId:null  Filters:1 Id:Identifier{value=java.lang.Object@2b6c13f} LensFilter:0
+2779:12-25 18:23:29.527  6668  6709 W CameraX : androidx.camera.core.impl.CameraValidator$CameraIdListIncorrectException: Expected camera missing from device.
+2791:12-25 18:23:29.527  6668  6709 W CameraX : Caused by: java.lang.IllegalArgumentException: No available camera can be found. Cams:1 Id:1  Lens:1 PhyId:null  Filters:1 Id:Identifier{value=java.lang.Object@2b6c13f} LensFilter:0
+2984:12-25 18:23:30.112  6668  6709 W CameraValidator: java.lang.IllegalArgumentException: No available camera can be found. Cams:1 Id:1  Lens:1 PhyId:null  Filters:1 Id:Identifier{value=java.lang.Object@2b6c13f} LensFilter:0
+2998:12-25 18:23:30.113  6668  6709 W CameraX : androidx.camera.core.impl.CameraValidator$CameraIdListIncorrectException: Expected camera missing from device.
+3010:12-25 18:23:30.113  6668  6709 W CameraX : Caused by: java.lang.IllegalArgumentException: No available camera can be found. Cams:1 Id:1  Lens:1 PhyId:null  Filters:1 Id:Identifier{value=java.lang.Object@2b6c13f} LensFilter:0
+3047:12-25 18:23:30.658  6668  6709 W CameraValidator: java.lang.IllegalArgumentException: No available camera can be found. Cams:1 Id:1  Lens:1 PhyId:null  Filters:1 Id:Identifier{value=java.lang.Object@2b6c13f} LensFilter:0
+3167:12-25 18:23:30.756   497   621 E JavaBinder: *** Uncaught remote exception!  (Exceptions are not yet supported across processes.)
+3168:12-25 18:23:30.756   497   621 E JavaBinder: java.lang.RuntimeException: android.os.RemoteException: Couldn't get ApplicationInfo for package android.frameworks.sensorservice@1.0::ISensorManager
+3169:12-25 18:23:30.756   497   621 E JavaBinder: 	at android.os.Parcel.writeException(Parcel.java:2158)
+3172:12-25 18:23:30.756   497   621 E JavaBinder: Caused by: android.os.RemoteException: Couldn't get ApplicationInfo for package android.frameworks.sensorservice@1.0::ISensorManager
+3485:12-25 18:23:36.112  2085  2389 W OpaSSRequestSender: Failed to get ZeroStateResponse from AssistantClientSyncWorker with error java.util.concurrent.TimeoutException
+3490:12-25 18:23:36.505  3150  3150 W BugleDataModel: java.lang.IllegalStateException: Not allowed to start service Intent { cmp=com.google.android.apps.messaging/.shared.datamodel.action.execution.ActionExecutorImpl$EmptyService (has extras) }: app is in background uid UidRecord{259744c u0a144 CEM  bg:+2m5s212ms idle procs:1 seq(0,0,0)}
+3511:12-25 18:23:36.566  3150  3150 W BugleDataModel: java.lang.IllegalStateException: Not allowed to start service Intent { cmp=com.google.android.apps.messaging/.shared.datamodel.action.execution.ActionExecutorImpl$EmptyService (has extras) }: app is in background uid UidRecord{259744c u0a144 CEM  bg:+2m5s284ms idle procs:1 seq(0,0,0)}
+3785:12-25 18:23:52.265  3150  3150 W BugleDataModel: java.lang.IllegalStateException: Not allowed to start service Intent { cmp=com.google.android.apps.messaging/.shared.datamodel.action.execution.ActionExecutorImpl$EmptyService (has extras) }: app is in background uid UidRecord{259744c u0a144 CEM  bg:+2m20s983ms idle procs:1 seq(0,0,0)}
+3870:12-25 18:23:57.439  6932  6932 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+3873:12-25 18:23:57.468  6932  6932 I AndroidRuntime: Using default boot image
+3875:12-25 18:23:57.468  6932  6932 I AndroidRuntime: Leaving lock profiling enabled
+3889:12-25 18:23:58.065  6932  6932 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+3894:12-25 18:23:58.146  6932  6932 D AndroidRuntime: Shutting down VM
+3929:12-25 18:23:59.282  6949  6949 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+3932:12-25 18:23:59.302  6949  6949 I AndroidRuntime: Using default boot image
+3934:12-25 18:23:59.302  6949  6949 I AndroidRuntime: Leaving lock profiling enabled
+3944:12-25 18:23:59.402  6949  6949 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+3951:12-25 18:23:59.456  6949  6949 D AndroidRuntime: Shutting down VM
+3978:12-25 18:24:00.533  6964  6964 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+3981:12-25 18:24:00.551  6964  6964 I AndroidRuntime: Using default boot image
+3983:12-25 18:24:00.551  6964  6964 I AndroidRuntime: Leaving lock profiling enabled
+3994:12-25 18:24:00.854  6964  6964 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+3999:12-25 18:24:00.970  6964  6964 D AndroidRuntime: Shutting down VM
+4034:12-25 18:24:02.257  6979  6979 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<

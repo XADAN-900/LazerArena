@@ -1,0 +1,60 @@
+5:12-25 18:21:46.787  1719  1756 W ModernMediaScanner: Failed to visit /data/data/com.android.providers.downloads/cache/hotword-1.data: java.nio.file.NoSuchFileException: /data/data/com.android.providers.downloads/cache/hotword-1.data
+70:12-25 18:21:46.887  3150  3150 W RcsClientLib: java.lang.IllegalArgumentException: Service not registered: aeed@40e1ad7
+90:12-25 18:21:46.887  3150  3150 W RcsClientLib: java.lang.IllegalArgumentException: Service not registered: aeed@bae05e2
+111:12-25 18:21:46.887  3150  3150 W RcsClientLib: java.lang.IllegalArgumentException: Service not registered: aeed@aca7430
+131:12-25 18:21:46.887  3150  3150 W RcsClientLib: java.lang.IllegalArgumentException: Service not registered: aeed@12a9e2e
+151:12-25 18:21:46.887  3150  3150 W RcsClientLib: java.lang.IllegalArgumentException: Service not registered: aeed@69aa35c
+171:12-25 18:21:46.887  3150  3150 W RcsClientLib: java.lang.IllegalArgumentException: Service not registered: aeed@7c66f3a
+191:12-25 18:21:46.887  3150  3150 W RcsClientLib: java.lang.IllegalArgumentException: Service not registered: aeed@9dc9948
+211:12-25 18:21:46.887  3150  3150 W RcsClientLib: java.lang.IllegalArgumentException: Service not registered: aeed@31c4506
+231:12-25 18:21:46.887  3150  3150 W RcsClientLib: java.lang.IllegalArgumentException: Service not registered: aeed@5c601f4
+251:12-25 18:21:46.887  3150  3150 W RcsClientLib: java.lang.IllegalArgumentException: Service not registered: aeed@3a7ab92
+356:12-25 18:21:47.194  4963  5012 E AwarenessRouterSyncMgr: Exception while syncing fences
+357:12-25 18:21:47.194  4963  5012 E AwarenessRouterSyncMgr: java.util.concurrent.ExecutionException: java.lang.IllegalStateException: Account associated with identity was null
+370:12-25 18:21:47.194  4963  5012 E AwarenessRouterSyncMgr: Caused by: java.lang.IllegalStateException: Account associated with identity was null
+415:12-25 18:21:47.321  1422  4460 W MDM     : java.lang.reflect.InvocationTargetException
+427:12-25 18:21:47.321  1422  4460 W MDM     : Caused by: java.lang.SecurityException: Neither user 10121 nor current process has android.permission.MANAGE_DEVICE_ADMINS.
+428:12-25 18:21:47.321  1422  4460 W MDM     : 	at android.os.Parcel.createExceptionOrNull(Parcel.java:2373)
+429:12-25 18:21:47.321  1422  4460 W MDM     : 	at android.os.Parcel.createException(Parcel.java:2357)
+430:12-25 18:21:47.321  1422  4460 W MDM     : 	at android.os.Parcel.readException(Parcel.java:2340)
+431:12-25 18:21:47.321  1422  4460 W MDM     : 	at android.os.Parcel.readException(Parcel.java:2282)
+436:12-25 18:21:47.321  1422  4460 W MDM     : Caused by: android.os.RemoteException: Remote stack trace:
+478:12-25 18:21:47.354  1719  3614 W MediaProvider: java.io.IOException: Failed to update quota type for /storage/emulated/0/Android
+494:12-25 18:21:47.357  1719  3614 W MediaProvider: java.io.IOException: Failed to update quota type for /storage/emulated/0/Android/media
+549:12-25 18:21:47.501  1719  2913 W ModernMediaScanner: Failed to visit /system/media: java.nio.file.NoSuchFileException: /system/media
+551:12-25 18:21:47.502  1719  2913 W ModernMediaScanner: Failed to visit /oem/media: java.nio.file.NoSuchFileException: /oem/media
+599:12-25 18:21:47.541  2085  2389 W CorpusConfigHelper: android.util.MalformedJsonException: Use JsonReader.setLenient(true) to accept malformed JSON at line 123 column 2
+676:12-25 18:21:47.877  1719  1756 W ModernMediaScanner: Failed to visit /data/data/com.android.providers.downloads/cache/params_expdate_c45e5b7.dat: java.nio.file.NoSuchFileException: /data/data/com.android.providers.downloads/cache/params_expdate_c45e5b7.dat
+679:12-25 18:21:47.901  1196  1552 W Conscrypt: Could not set socket write timeout: java.net.SocketException: Socket closed
+691:12-25 18:21:48.025  1196  1552 W Conscrypt: Could not set socket write timeout: java.net.SocketException: Socket closed
+699:12-25 18:21:48.441  4632  5114 W YouTube : abwi: java.util.concurrent.ExecutionException: aacl: Precondition check failed.
+712:12-25 18:21:48.441  4632  5114 W YouTube : Caused by: java.util.concurrent.ExecutionException: aacl: Precondition check failed.
+726:12-25 18:21:48.518  1196  2249 W Conscrypt: Could not set socket write timeout: java.net.SocketException: Socket closed
+729:12-25 18:21:48.548  1196  2249 W Conscrypt: Could not set socket write timeout: java.net.SocketException: Socket closed
+897:12-25 18:21:49.084   759  5141 E BackupHelper: java.io.FileNotFoundException: /data/user_de/0/com.google.android.permissioncontroller/files/delayed_restore_permissions.xml: open failed: ENOENT (No such file or directory)
+910:12-25 18:21:49.084   759  5141 E BackupHelper: Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+1025:12-25 18:21:49.445   938  1000 D ModelWriter: java.lang.Exception
+1071:12-25 18:21:49.588  3150  4406 E BugleRcsEngine: [160] xdj.a: File not found.: java.io.FileNotFoundException: /data/user/0/com.google.android.apps.messaging/files/httpft_pending: open failed: ENOENT (No such file or directory)
+1083:12-25 18:21:49.588  3150  4406 E BugleRcsEngine: Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+1104:12-25 18:21:49.602  3150  3343 W RcsClientLib: java.lang.IllegalArgumentException: Service not registered: aeed@40e1ad7
+1118:12-25 18:21:49.602  3150  3343 W RcsClientLib: java.lang.IllegalArgumentException: Service not registered: aeed@bae05e2
+1133:12-25 18:21:49.602  3150  3343 W RcsClientLib: java.lang.IllegalArgumentException: Service not registered: aeed@aca7430
+1147:12-25 18:21:49.602  3150  3343 W RcsClientLib: java.lang.IllegalArgumentException: Service not registered: aeed@12a9e2e
+1161:12-25 18:21:49.602  3150  3343 W RcsClientLib: java.lang.IllegalArgumentException: Service not registered: aeed@69aa35c
+1175:12-25 18:21:49.602  3150  3343 W RcsClientLib: java.lang.IllegalArgumentException: Service not registered: aeed@7c66f3a
+1189:12-25 18:21:49.602  3150  3343 W RcsClientLib: java.lang.IllegalArgumentException: Service not registered: aeed@9dc9948
+1203:12-25 18:21:49.603  3150  3343 W RcsClientLib: java.lang.IllegalArgumentException: Service not registered: aeed@31c4506
+1217:12-25 18:21:49.603  3150  3343 W RcsClientLib: java.lang.IllegalArgumentException: Service not registered: aeed@5c601f4
+1231:12-25 18:21:49.603  3150  3343 W RcsClientLib: java.lang.IllegalArgumentException: Service not registered: aeed@3a7ab92
+1327:12-25 18:21:49.707  3150  3214 E BugleNetwork: java.lang.IllegalArgumentException: normalizedPhoneNumber is empty
+1348:12-25 18:21:49.734  3150  3214 E BugleNetwork: java.lang.IllegalArgumentException: normalizedPhoneNumber is empty
+1372:12-25 18:21:49.769  1196  3752 W Auth    : java.io.IOException: Couldn't create ClientAuthInfo
+1398:12-25 18:21:49.893  1196  1462 W Auth    : java.io.IOException: Couldn't create ClientAuthInfo
+1478:12-25 18:21:50.518  4632  5114 W YouTube : abwi: java.util.concurrent.ExecutionException: aacl: Precondition check failed.
+1491:12-25 18:21:50.518  4632  5114 W YouTube : Caused by: java.util.concurrent.ExecutionException: aacl: Precondition check failed.
+1554:12-25 18:21:50.845  5238  5268 E flutter : [ERROR:flutter/impeller/toolkit/egl/egl.cc(56)] EGL Error: Success (12288) in ../../../flutter/impeller/toolkit/egl/display.cc:161
+1555:12-25 18:21:50.845  5238  5268 E flutter : [ERROR:flutter/impeller/toolkit/egl/egl.cc(56)] EGL Error: Success (12288) in ../../../flutter/impeller/toolkit/egl/display.cc:161
+1567:12-25 18:21:50.876  4632  4730 W ConnectionTracker: Exception thrown while unbinding
+1568:12-25 18:21:50.876  4632  4730 W ConnectionTracker: java.lang.IllegalArgumentException: Service not registered: tel@4966e64
+1665:12-25 18:21:51.432  4963  5232 W YouTubeMusic: rff: java.util.concurrent.ExecutionException: qjl: Precondition check failed.
+1678:12-25 18:21:51.432  4963  5232 W YouTubeMusic: Caused by: java.util.concurrent.ExecutionException: qjl: Precondition check failed.

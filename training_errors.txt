@@ -1,0 +1,60 @@
+16:12-25 18:22:14.367  4632  5114 W YouTube : abwi: java.util.concurrent.ExecutionException: aacl: Precondition check failed.
+29:12-25 18:22:14.367  4632  5114 W YouTube : Caused by: java.util.concurrent.ExecutionException: aacl: Precondition check failed.
+226:12-25 18:22:17.861  5813  5840 E flutter : [ERROR:flutter/impeller/toolkit/egl/egl.cc(56)] EGL Error: Success (12288) in ../../../flutter/impeller/toolkit/egl/display.cc:161
+227:12-25 18:22:17.861  5813  5840 E flutter : [ERROR:flutter/impeller/toolkit/egl/egl.cc(56)] EGL Error: Success (12288) in ../../../flutter/impeller/toolkit/egl/display.cc:161
+423:12-25 18:22:19.320  5813  5855 W CameraValidator: java.lang.IllegalArgumentException: No available camera can be found. Cams:1 Id:1  Lens:1 PhyId:null  Filters:1 Id:Identifier{value=java.lang.Object@d6169e3} LensFilter:0
+437:12-25 18:22:19.320  5813  5855 W CameraX : androidx.camera.core.impl.CameraValidator$CameraIdListIncorrectException: Expected camera missing from device.
+449:12-25 18:22:19.320  5813  5855 W CameraX : Caused by: java.lang.IllegalArgumentException: No available camera can be found. Cams:1 Id:1  Lens:1 PhyId:null  Filters:1 Id:Identifier{value=java.lang.Object@d6169e3} LensFilter:0
+642:12-25 18:22:19.928  5813  5855 W CameraValidator: java.lang.IllegalArgumentException: No available camera can be found. Cams:1 Id:1  Lens:1 PhyId:null  Filters:1 Id:Identifier{value=java.lang.Object@d6169e3} LensFilter:0
+656:12-25 18:22:19.928  5813  5855 W CameraX : androidx.camera.core.impl.CameraValidator$CameraIdListIncorrectException: Expected camera missing from device.
+668:12-25 18:22:19.928  5813  5855 W CameraX : Caused by: java.lang.IllegalArgumentException: No available camera can be found. Cams:1 Id:1  Lens:1 PhyId:null  Filters:1 Id:Identifier{value=java.lang.Object@d6169e3} LensFilter:0
+916:12-25 18:22:20.508  5813  5855 W CameraValidator: java.lang.IllegalArgumentException: No available camera can be found. Cams:1 Id:1  Lens:1 PhyId:null  Filters:1 Id:Identifier{value=java.lang.Object@d6169e3} LensFilter:0
+930:12-25 18:22:20.508  5813  5855 W CameraX : androidx.camera.core.impl.CameraValidator$CameraIdListIncorrectException: Expected camera missing from device.
+942:12-25 18:22:20.508  5813  5855 W CameraX : Caused by: java.lang.IllegalArgumentException: No available camera can be found. Cams:1 Id:1  Lens:1 PhyId:null  Filters:1 Id:Identifier{value=java.lang.Object@d6169e3} LensFilter:0
+1122:12-25 18:22:21.068  5813  5855 W CameraValidator: java.lang.IllegalArgumentException: No available camera can be found. Cams:1 Id:1  Lens:1 PhyId:null  Filters:1 Id:Identifier{value=java.lang.Object@d6169e3} LensFilter:0
+1136:12-25 18:22:21.068  5813  5855 W CameraX : androidx.camera.core.impl.CameraValidator$CameraIdListIncorrectException: Expected camera missing from device.
+1148:12-25 18:22:21.068  5813  5855 W CameraX : Caused by: java.lang.IllegalArgumentException: No available camera can be found. Cams:1 Id:1  Lens:1 PhyId:null  Filters:1 Id:Identifier{value=java.lang.Object@d6169e3} LensFilter:0
+1324:12-25 18:22:21.619  5813  5855 W CameraValidator: java.lang.IllegalArgumentException: No available camera can be found. Cams:1 Id:1  Lens:1 PhyId:null  Filters:1 Id:Identifier{value=java.lang.Object@d6169e3} LensFilter:0
+1338:12-25 18:22:21.619  5813  5855 W CameraX : androidx.camera.core.impl.CameraValidator$CameraIdListIncorrectException: Expected camera missing from device.
+1350:12-25 18:22:21.619  5813  5855 W CameraX : Caused by: java.lang.IllegalArgumentException: No available camera can be found. Cams:1 Id:1  Lens:1 PhyId:null  Filters:1 Id:Identifier{value=java.lang.Object@d6169e3} LensFilter:0
+1569:12-25 18:22:22.181  5813  5855 W CameraValidator: java.lang.IllegalArgumentException: No available camera can be found. Cams:1 Id:1  Lens:1 PhyId:null  Filters:1 Id:Identifier{value=java.lang.Object@d6169e3} LensFilter:0
+1583:12-25 18:22:22.181  5813  5855 W CameraX : androidx.camera.core.impl.CameraValidator$CameraIdListIncorrectException: Expected camera missing from device.
+1595:12-25 18:22:22.181  5813  5855 W CameraX : Caused by: java.lang.IllegalArgumentException: No available camera can be found. Cams:1 Id:1  Lens:1 PhyId:null  Filters:1 Id:Identifier{value=java.lang.Object@d6169e3} LensFilter:0
+1874:12-25 18:22:22.769  5813  5855 W CameraValidator: java.lang.IllegalArgumentException: No available camera can be found. Cams:1 Id:1  Lens:1 PhyId:null  Filters:1 Id:Identifier{value=java.lang.Object@d6169e3} LensFilter:0
+1888:12-25 18:22:22.769  5813  5855 W CameraX : androidx.camera.core.impl.CameraValidator$CameraIdListIncorrectException: Expected camera missing from device.
+1900:12-25 18:22:22.769  5813  5855 W CameraX : Caused by: java.lang.IllegalArgumentException: No available camera can be found. Cams:1 Id:1  Lens:1 PhyId:null  Filters:1 Id:Identifier{value=java.lang.Object@d6169e3} LensFilter:0
+2093:12-25 18:22:23.321  5813  5855 W CameraValidator: java.lang.IllegalArgumentException: No available camera can be found. Cams:1 Id:1  Lens:1 PhyId:null  Filters:1 Id:Identifier{value=java.lang.Object@d6169e3} LensFilter:0
+2117:12-25 18:22:23.321  5813  5855 W CameraX : androidx.camera.core.impl.CameraValidator$CameraIdListIncorrectException: Expected camera missing from device.
+2129:12-25 18:22:23.321  5813  5855 W CameraX : Caused by: java.lang.IllegalArgumentException: No available camera can be found. Cams:1 Id:1  Lens:1 PhyId:null  Filters:1 Id:Identifier{value=java.lang.Object@d6169e3} LensFilter:0
+2338:12-25 18:22:23.869  5813  5855 W CameraValidator: java.lang.IllegalArgumentException: No available camera can be found. Cams:1 Id:1  Lens:1 PhyId:null  Filters:1 Id:Identifier{value=java.lang.Object@d6169e3} LensFilter:0
+2352:12-25 18:22:23.870  5813  5855 W CameraX : androidx.camera.core.impl.CameraValidator$CameraIdListIncorrectException: Expected camera missing from device.
+2364:12-25 18:22:23.870  5813  5855 W CameraX : Caused by: java.lang.IllegalArgumentException: No available camera can be found. Cams:1 Id:1  Lens:1 PhyId:null  Filters:1 Id:Identifier{value=java.lang.Object@d6169e3} LensFilter:0
+2542:12-25 18:22:24.419  5813  5855 W CameraValidator: java.lang.IllegalArgumentException: No available camera can be found. Cams:1 Id:1  Lens:1 PhyId:null  Filters:1 Id:Identifier{value=java.lang.Object@d6169e3} LensFilter:0
+2556:12-25 18:22:24.419  5813  5855 W CameraX : androidx.camera.core.impl.CameraValidator$CameraIdListIncorrectException: Expected camera missing from device.
+2568:12-25 18:22:24.419  5813  5855 W CameraX : Caused by: java.lang.IllegalArgumentException: No available camera can be found. Cams:1 Id:1  Lens:1 PhyId:null  Filters:1 Id:Identifier{value=java.lang.Object@d6169e3} LensFilter:0
+2748:12-25 18:22:24.984  5813  5855 W CameraValidator: java.lang.IllegalArgumentException: No available camera can be found. Cams:1 Id:1  Lens:1 PhyId:null  Filters:1 Id:Identifier{value=java.lang.Object@d6169e3} LensFilter:0
+3007:12-25 18:22:25.357   497  1061 E JavaBinder: *** Uncaught remote exception!  (Exceptions are not yet supported across processes.)
+3008:12-25 18:22:25.357   497  1061 E JavaBinder: java.lang.RuntimeException: android.os.RemoteException: Couldn't get ApplicationInfo for package android.frameworks.sensorservice@1.0::ISensorManager
+3009:12-25 18:22:25.357   497  1061 E JavaBinder: 	at android.os.Parcel.writeException(Parcel.java:2158)
+3012:12-25 18:22:25.357   497  1061 E JavaBinder: Caused by: android.os.RemoteException: Couldn't get ApplicationInfo for package android.frameworks.sensorservice@1.0::ISensorManager
+3514:12-25 18:22:31.464  6120  6159 E AwarenessRouterSyncMgr: Exception while syncing fences
+3515:12-25 18:22:31.464  6120  6159 E AwarenessRouterSyncMgr: java.util.concurrent.ExecutionException: java.lang.IllegalStateException: Account associated with identity was null
+3528:12-25 18:22:31.464  6120  6159 E AwarenessRouterSyncMgr: Caused by: java.lang.IllegalStateException: Account associated with identity was null
+3599:12-25 18:22:33.841   497  1061 E JavaBinder: *** Uncaught remote exception!  (Exceptions are not yet supported across processes.)
+3600:12-25 18:22:33.841   497  1061 E JavaBinder: java.lang.RuntimeException: android.os.RemoteException: Couldn't get ApplicationInfo for package android.frameworks.sensorservice@1.0::ISensorManager
+3601:12-25 18:22:33.841   497  1061 E JavaBinder: 	at android.os.Parcel.writeException(Parcel.java:2158)
+3604:12-25 18:22:33.841   497  1061 E JavaBinder: Caused by: android.os.RemoteException: Couldn't get ApplicationInfo for package android.frameworks.sensorservice@1.0::ISensorManager
+3672:12-25 18:22:35.438   497   581 W ActivityManager: android.os.DeadObjectException
+3690:12-25 18:22:35.640  6120  6265 W YouTubeMusic: rff: java.util.concurrent.ExecutionException: qjl: Precondition check failed.
+3703:12-25 18:22:35.640  6120  6265 W YouTubeMusic: Caused by: java.util.concurrent.ExecutionException: qjl: Precondition check failed.
+3726:12-25 18:22:36.776  6120  6156 W ConnectionTracker: Exception thrown while unbinding
+3727:12-25 18:22:36.776  6120  6156 W ConnectionTracker: java.lang.IllegalArgumentException: Service not registered: lbw@5b6734d
+3745:12-25 18:22:37.114  6120  6265 W YouTubeMusic: rff: java.util.concurrent.ExecutionException: qjl: Precondition check failed.
+3758:12-25 18:22:37.114  6120  6265 W YouTubeMusic: Caused by: java.util.concurrent.ExecutionException: qjl: Precondition check failed.
+3788:12-25 18:22:39.709  6120  6265 W YouTubeMusic: rff: java.util.concurrent.ExecutionException: qjl: Precondition check failed.
+3801:12-25 18:22:39.709  6120  6265 W YouTubeMusic: Caused by: java.util.concurrent.ExecutionException: qjl: Precondition check failed.
+3941:12-25 18:22:44.940  6341  6341 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+3957:12-25 18:22:45.067  6341  6341 I AndroidRuntime: Using default boot image
+3959:12-25 18:22:45.067  6341  6341 I AndroidRuntime: Leaving lock profiling enabled
+3975:12-25 18:22:45.250  2085  6309 E com.google.common.v.a.d: RuntimeException while executing runnable bq{com.google.android.libraries.mdi.download.i.ax@e1b67c4} with executor MoreExecutors.directExecutor()
+3976:12-25 18:22:45.250  2085  6309 E com.google.common.v.a.d: java.lang.NullPointerException: Attempt to read from field 'java.lang.String com.google.android.libraries.mdi.download.s.b' on a null object reference
