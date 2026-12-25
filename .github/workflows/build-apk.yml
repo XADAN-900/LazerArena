@@ -43,6 +43,19 @@ jobs:
       - name: Android ayarlarını uygula
         run: dart run tool/prepare_android.dart
 
+      - name: Sabit imza anahtarı (her derleme aynı imzayı kullansın)
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: blacksite-signing-key-v1
+
+      - name: İmza anahtarı yoksa bir kez üret
+        run: |
+          mkdir -p ~/.android
+          if [ ! -f ~/.android/debug.keystore ]; then
+            keytool -genkeypair -keystore ~/.android/debug.keystore -storetype PKCS12 -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 20000 -dname "CN=Blacksite AR,O=XADAN,C=TR"
+          fi
+
       - name: Release APK
         id: release
         continue-on-error: true
