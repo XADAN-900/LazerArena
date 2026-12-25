@@ -829,7 +829,7 @@ let drag = null;
 addEventListener('pointerdown', (e) => { if (e.target === canvas || e.target === document.body) drag = { x: e.clientX, y: e.clientY, id: e.pointerId }; });
 addEventListener('pointermove', (e) => {
   if (!drag || e.pointerId !== drag.id) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
-  const k = 0.0035 * (S.zoomed ? 0.55 : 1); if (haveOri) look.dyaw -= dx * k * 0.5; else { look.yaw -= dx * k; look.pitch = clamp(look.pitch - dy * k, -1.2, 1.2); }
+  const k = 0.0035 * (S.zoomed ? 0.55 : 1); if (haveOri) { /* parmakla döndürme yok */ } else { look.yaw -= dx * k; look.pitch = clamp(look.pitch - dy * k, -1.2, 1.2); }
 });
 addEventListener('pointerup', (e) => { if (drag && e.pointerId === drag.id) drag = null; });
 
