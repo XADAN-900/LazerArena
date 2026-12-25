@@ -82,10 +82,10 @@ class _TrainingScreenState extends State<TrainingScreen> {
     List<double> lp(List<double>? o, double x, double y, double z, double k) =>
         o == null ? [x, y, z] : [o[0] + (x - o[0]) * k, o[1] + (y - o[1]) * k, o[2] + (z - o[2]) * k];
     _magSub = magnetometerEventStream(samplingPeriod: SensorInterval.gameInterval).listen((e) {
-      _m = lp(_m, e.x, e.y, e.z, 0.2);
+      _m = lp(_m, e.x, e.y, e.z, 0.1);
     }, onError: (Object _) {});
     _accSub = accelerometerEventStream(samplingPeriod: SensorInterval.gameInterval).listen((e) {
-      _g = lp(_g, e.x, e.y, e.z, 0.3);
+      _g = lp(_g, e.x, e.y, e.z, 0.22);
       final g = _g!, m = _m;
       final now = DateTime.now().millisecondsSinceEpoch;
       if (m == null || now - _lastOri < 25) return;

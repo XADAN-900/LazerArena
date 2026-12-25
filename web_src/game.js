@@ -15,9 +15,9 @@ const CAM_H = 1.45;
 const BASE_FOV = 62;
 const WEAPONS = [
   { id: 'Luger',   name: 'LUGER P08', sfx: 'shot_pistol', rel: 'reload_pistol', dmg: 24, mag: 8,  rate: 0.24,  auto: false, head: 1.8, recoil: 0.7, zoom: 1, len: 0.30, pos: [0.14, -0.13, -0.50], rg: [0, -0.075, 0.09], lg: null, relMs: 680, flip: true, cost: 0 },
-  { id: 'AK47',    name: 'AK-47',     sfx: 'shot_rifle',  rel: 'reload_rifle',  dmg: 14, mag: 30, rate: 0.115, auto: true,  head: 1.6, recoil: 0.5, zoom: 1, len: 0.78, pos: [0.15, -0.16, -0.68], rg: [0, -0.08, 0.14], lg: [0, -0.045, -0.22], relMs: 1080, cost: 0 },
-  { id: 'M4A1',    name: 'M4A1',      sfx: 'shot_rifle',  rel: 'reload_rifle',  dmg: 12, mag: 30, rate: 0.09,  auto: true,  head: 1.6, recoil: 0.4, zoom: 1, len: 0.74, pos: [0.15, -0.16, -0.68], rg: [0, -0.08, 0.13], lg: [0, -0.045, -0.20], relMs: 1040, cost: 0 },
-  { id: 'Shotgun', name: 'POMPALI',   sfx: 'shot_sniper', rel: 'reload_sniper', dmg: 65, mag: 6,  rate: 0.85,  auto: false, head: 1.4, recoil: 0.9, zoom: 1, len: 0.80, pos: [0.15, -0.16, -0.68], rg: [0, -0.08, 0.15], lg: [0, -0.05, -0.22], relMs: 2400, cost: 0 },
+  { id: 'AK47',    name: 'AK-47',     sfx: 'shot_ak',  rel: 'reload_rifle',  dmg: 14, mag: 30, rate: 0.115, auto: true,  head: 1.6, recoil: 0.5, zoom: 1, len: 0.78, pos: [0.15, -0.16, -0.68], rg: [0, -0.08, 0.14], lg: [0, -0.045, -0.22], relMs: 1080, cost: 0 },
+  { id: 'M4A1',    name: 'M4A1',      sfx: 'shot_m4',  rel: 'reload_m4',  dmg: 12, mag: 30, rate: 0.09,  auto: true,  head: 1.6, recoil: 0.4, zoom: 1, len: 0.74, pos: [0.15, -0.16, -0.68], rg: [0, -0.08, 0.13], lg: [0, -0.045, -0.20], relMs: 1040, cost: 0 },
+  { id: 'Shotgun', name: 'POMPALI',   sfx: 'shot_shotgun', rel: 'reload_shotgun', dmg: 65, mag: 6,  rate: 0.85,  auto: false, head: 1.4, recoil: 0.9, zoom: 1, len: 0.80, pos: [0.15, -0.16, -0.68], rg: [0, -0.08, 0.15], lg: [0, -0.05, -0.22], relMs: 2400, cost: 0 },
   { id: 'Sniper',  name: 'NİŞANCI',   sfx: 'shot_sniper', rel: 'reload_sniper', dmg: 60, mag: 5,  rate: 1.45,  auto: false, head: 2.0, recoil: 1.0, zoom: 3, len: 0.88, pos: [0.15, -0.165, -0.72], rg: [0, -0.07, 0.16], lg: [0, -0.04, -0.20], relMs: 1380, cost: 0 },
 ];
 const POWERS = {
@@ -154,8 +154,8 @@ function applyOrientation() {
   qt.multiply(q1); qt.multiply(q0.setFromAxisAngle(zee, -o));
   if (!qInit) { camera.quaternion.copy(qt); qInit = true; return; }
   const ang = camera.quaternion.angleTo(qt);
-  if (ang < 0.004) return; // sensör titremesini yoksay
-  camera.quaternion.slerp(qt, clamp(0.55 + ang * 5, 0.55, 1));
+  if (ang < 0.0008) return;
+  camera.quaternion.slerp(qt, clamp(0.14 + ang * 7, 0.14, 1)); // küçük titreme sönümlenir, büyük hareket anında takip edilir
 }
 async function startCamera(n) {
   n = n || 0; const v = $('cam');
@@ -382,9 +382,25 @@ function pkModel(name, size) {
   w.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
   return w;
 }
+// gerçek mermi (kovan + bakır ceket uçlu kurşun) — 3'lü demet
+const BUL_CASE = (() => { const pts = [[0, 0], [0.044, 0], [0.047, 0.004], [0.047, 0.012], [0.043, 0.016], [0.0425, 0.2], [0.039, 0.215], [0.03, 0.235], [0.0295, 0.245], [0, 0.245]].map(([x, y]) => new THREE.Vector2(x, y)); return new THREE.LatheGeometry(pts, 20); })();
+const BUL_TIP = (() => { const pts = [[0.0295, 0.245], [0.0295, 0.27], [0.027, 0.3], [0.019, 0.33], [0.009, 0.347], [0, 0.352]].map(([x, y]) => new THREE.Vector2(x, y)); return new THREE.LatheGeometry(pts, 20); })();
+const BUL_PRIMER = new THREE.CircleGeometry(0.016, 14);
+function mkBullets() {
+  const g = new THREE.Group();
+  const brass = new THREE.MeshStandardMaterial({ color: 0xe0b04a, metalness: 1, roughness: 0.22, emissive: 0x2a1a00 });
+  const copper = new THREE.MeshStandardMaterial({ color: 0xc8672d, metalness: 1, roughness: 0.28, emissive: 0x2a0e00 });
+  const prim = new THREE.MeshStandardMaterial({ color: 0x9a9a9a, metalness: 1, roughness: 0.4 });
+  [[-0.1, 0, 0.1], [0, 0, 0], [0.1, 0, -0.1]].forEach(([x, z, tilt], i) => {
+    const b = new THREE.Group(); b.add(new THREE.Mesh(BUL_CASE, brass)); b.add(new THREE.Mesh(BUL_TIP, copper));
+    const pr = new THREE.Mesh(BUL_PRIMER, prim); pr.rotation.x = Math.PI / 2; pr.position.y = -0.0005; b.add(pr);
+    b.position.set(x, -0.18 + (i === 1 ? 0.03 : 0), z); b.rotation.z = -tilt * 0.9; g.add(b);
+  });
+  g.scale.setScalar(1.35); return g;
+}
 function mkPickup(kind) {
   const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner); let glow = 0xffc400;
-  const pm = kind === 'coin' ? pkModel('PkCoin', 0.42) : kind === 'hp' ? pkModel('PkHealth', 0.48) : pkModel('PkAmmoB', 0.5);
+  const pm = kind === 'coin' ? pkModel('PkCoin', 0.42) : kind === 'hp' ? pkModel('PkHealth', 0.48) : mkBullets();
   if (pm) {
     glow = kind === 'coin' ? 0xffc400 : kind === 'hp' ? 0xff4040 : 0xffa030; inner.add(pm);
     if (kind === 'coin') pm.traverse((o) => { if (o.isMesh) o.material = new THREE.MeshStandardMaterial({ color: 0xffc21a, metalness: 1, roughness: 0.25, emissive: 0x5a3a00 }); });
@@ -890,7 +906,7 @@ function frame() {
 // ------------------------------------------------------------------ başlat
 (async function main() {
   try {
-    await Promise.all([loadSfx(['shot_pistol', 'shot_rifle', 'shot_sniper', 'reload_pistol', 'reload_rifle', 'reload_sniper', 'hit', 'kill', 'damage', 'death', 'empty', 'go', 'respawn', 'explosion', 'beep']),
+    await Promise.all([loadSfx(['shot_pistol', 'shot_rifle', 'shot_ak', 'shot_m4', 'shot_shotgun', 'shot_sniper', 'reload_pistol', 'reload_rifle', 'reload_m4', 'reload_shotgun', 'reload_sniper', 'hit', 'kill', 'damage', 'death', 'empty', 'go', 'respawn', 'explosion', 'beep']),
       ...['AK47', 'M4A1', 'Luger', 'Shotgun', 'Sniper', 'PkHealth', 'PkCoin', 'PkAmmoB'].map(loadModel)]);
     S.ammo = WEAPONS.map((w) => w.mag); S.res = WEAPONS.map((w) => w.mag * 3); buildViewmodel(); hud(); startCamera(); frame(); toFlutter('ready');
     // Kamera görüntüsü gelene kadar yükleme perdesi açık kalır (ilk saniyelerdeki bozuk/video simgeli görüntüyü gizler)
